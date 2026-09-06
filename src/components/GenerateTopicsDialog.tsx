@@ -1,57 +1,119 @@
 import { useState } from "react";
-import { channels, generateMockTopics, type Topic } from "@/data/mock";
-import { ChannelDot, Chip, Label, Score } from "@/components/ui-kit";
+import { useServerFn } from "@tanstack/react-start";
+import { generateTopics, type Suggestion } from "@/lib/topics.functions";
+import { useScope } from "@/components/channel-scope";
+import { useAddTopics } from "@/hooks/use-workspace";
+import { ChannelDot, Chip, Label } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 import { shortDate } from "@/lib/format";
+import { readModelPreference } from "@/lib/ai-preferences";
 
 const TONES = ["Punchy", "Analytical", "Deadpan", "Hype", "Documentary"] as const;
+
+function ScoreChip({ value }: { value: number }) {
+  return (
+    <span
+      className={cn(
+        "num rounded-[2px] px-1.5 py-0.5 text-[11px] leading-4",
+        value >= 75 ? "bg-lime text-background" : "hair text-muted-foreground",
+      )}
+      title="Estimated hook strength"
+    >
+      {value}
+    </span>
+  );
+}
 
 export function GenerateTopicsDialog({
   open,
   onOpenChange,
-  onAdd,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  onAdd: (topics: Topic[]) => void;
 }) {
-  const [channelId, setChannelId] = useState(channels[0]!.id);
+  const { channels } = useScope();
+  const addTopics = useAddTopics();
+  const run = useServerFn(generateTopics);
+
+  const [channelId, setChannelId] = useState<string>("");
   const [keywords, setKeywords] = useState("");
   const [tone, setTone] = useState<string>(TONES[0]);
   const [count, setCount] = useState(8);
   const [loading, setLoading] = useState(false);
-  const [results, setResults] = useState<Topic[] | null>(null);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const [results, setResults] = useState<Suggestion[] | null>(null);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
 
   if (!open) return null;
+
+  const activeId = channelId || channels[0]?.id || "";
+  const channel = channels.find((c) => c.id === activeId);
 
   function reset() {
     setResults(null);
     setSelected(new Set());
     setLoading(false);
+    setError(null);
   }
 
-  function generate() {
+  async function generate() {
+    if (!activeId) {
+      setError("Add a channel first — the suggestions are built from its niche and audience.");
+      return;
+    }
     setLoading(true);
     setResults(null);
-    window.setTimeout(() => {
-      const gen = generateMockTopics(channelId, keywords, count);
-      setResults(gen);
-      setSelected(new Set(gen.slice(0, 6).map((t) => t.id)));
+    setError(null);
+    try {
+      const res = await run({
+        data: {
+          channelId: activeId,
+          extraKeywords: keywords.trim() || undefined,
+          tone,
+          count,
+          model: readModelPreference(),
+        },
+      });
+      if (!res.ok) {
+        setError(res.error);
+      } else {
+        setResults(res.topics);
+        setSelected(new Set(res.topics.map((_, i) => i)));
+      }
+    } catch {
+      setError("Topic generation failed. Try again in a moment.");
+    } finally {
       setLoading(false);
-    }, 1200);
+    }
   }
 
-  function toggle(id: string) {
+  function toggle(i: number) {
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
       return next;
     });
   }
 
-  const channel = channels.find((c) => c.id === channelId)!;
+  async function addToBoard() {
+    if (!results || !activeId) return;
+    const picks = results.filter((_, i) => selected.has(i));
+    await addTopics.mutateAsync(
+      picks.map((t) => ({
+        channelId: activeId,
+        title: t.title,
+        searchTerm: t.search_term,
+        hook: t.hook,
+        why: t.why,
+        score: t.score,
+        targetDate: t.suggested_date,
+        source: "ai" as const,
+      })),
+    );
+    onOpenChange(false);
+    reset();
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:items-center">
@@ -81,13 +143,13 @@ export function GenerateTopicsDialog({
           <div>
             <Label className="mb-2">Channel</Label>
             <select
-              value={channelId}
+              value={activeId}
               onChange={(e) => setChannelId(e.target.value)}
               className="hair bg-raised text-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px]"
             >
               {channels.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.handle} — {c.niche}
+                  {c.handle} — {c.niche || "no niche set"}
                 </option>
               ))}
             </select>
@@ -113,7 +175,7 @@ export function GenerateTopicsDialog({
             <input
               value={keywords}
               onChange={(e) => setKeywords(e.target.value)}
-              placeholder={`e.g. ${channel.niche.toLowerCase()}, weekly recaps`}
+              placeholder={`e.g. ${(channel?.niche || "clips").toLowerCase()}, weekly recaps`}
               className="hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50"
             />
           </div>
@@ -145,42 +207,60 @@ export function GenerateTopicsDialog({
           </div>
         ) : null}
 
-        {results ? (
+        {error && !loading ? (
+          <div className="hair-t p-5">
+            <div className="hair flex flex-wrap items-center justify-between gap-3 border-[var(--danger)]/40 p-3">
+              <span className="text-danger text-[13px]">{error}</span>
+              <button
+                type="button"
+                onClick={() => void generate()}
+                className="hair text-foreground transition-editorial hover:bg-raised px-3 py-1.5 text-[12.5px]"
+              >
+                Retry
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {results && !loading ? (
           <div className="hair-t p-5">
             <div className="mb-3 flex items-baseline justify-between">
               <Label>{results.length} suggestions</Label>
               <span className="label-xs">{selected.size} selected</span>
             </div>
-            <ul className="max-h-[280px] overflow-y-auto">
-              {results.map((t) => {
-                const on = selected.has(t.id);
+            <ul className="max-h-[300px] overflow-y-auto">
+              {results.map((t, i) => {
+                const on = selected.has(i);
                 return (
-                  <li key={t.id}>
+                  <li key={`${t.title}-${i}`}>
                     <button
                       type="button"
-                      onClick={() => toggle(t.id)}
+                      onClick={() => toggle(i)}
                       className={cn(
-                        "hair-b transition-editorial flex w-full items-center gap-3 py-2.5 text-left",
+                        "hair-b transition-editorial flex w-full items-start gap-3 py-2.5 text-left",
                         on ? "bg-raised" : "hover:bg-raised/60",
                       )}
                     >
                       <span
                         className={cn(
-                          "hair grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[2px]",
+                          "hair mt-0.5 grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[2px]",
                           on && "bg-lime border-[var(--lime)]",
                         )}
                       >
                         {on ? <span className="bg-background h-[7px] w-[7px]" /> : null}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13.5px]">{t.title}</span>
-                        <span className="mt-1 flex items-center gap-1.5">
-                          <ChannelDot color={channel.color} size={6} />
-                          <Chip>{t.searchTerm}</Chip>
-                          <Chip>{shortDate(t.targetDate)}</Chip>
+                        <span className="block text-[13.5px] leading-snug">{t.title}</span>
+                        <span className="text-muted-foreground mt-1 block text-[12px] leading-snug">
+                          {t.hook}
+                        </span>
+                        <span className="mt-2 flex flex-wrap items-center gap-1.5">
+                          {channel ? <ChannelDot color={channel.color} size={6} /> : null}
+                          <Chip>{t.search_term}</Chip>
+                          <Chip>{shortDate(t.suggested_date)}</Chip>
+                          <ScoreChip value={t.score} />
                         </span>
                       </span>
-                      <Score value={t.hookScore} />
                     </button>
                   </li>
                 );
@@ -191,12 +271,12 @@ export function GenerateTopicsDialog({
 
         <div className="hair-t flex items-center justify-between gap-3 px-5 py-4">
           <span className="text-muted-foreground text-[12px]">
-            Suggestions are mocked until the AI provider is connected.
+            Suggestions come from your channel niche, audience and posted clips.
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={generate}
+              onClick={() => void generate()}
               disabled={loading}
               className="hair text-foreground transition-editorial hover:bg-raised px-3.5 py-2 text-[13px] disabled:opacity-50"
             >
@@ -205,12 +285,8 @@ export function GenerateTopicsDialog({
             {results ? (
               <button
                 type="button"
-                onClick={() => {
-                  onAdd(results.filter((t) => selected.has(t.id)));
-                  onOpenChange(false);
-                  reset();
-                }}
-                disabled={selected.size === 0}
+                onClick={() => void addToBoard()}
+                disabled={selected.size === 0 || addTopics.isPending}
                 className="bg-lime text-background transition-editorial px-3.5 py-2 text-[13px] font-medium hover:opacity-85 disabled:opacity-40"
               >
                 Add {selected.size} to board
