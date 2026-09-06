@@ -55,23 +55,42 @@ export function SettingsPage() {
       </section>
 
       <section className="mb-12">
-        <SectionTitle aside="Not connected">YouTube connection</SectionTitle>
-        <Row
-          title="Auto-sync stats"
-          hint="Pull subscribers, views and posted clips directly from your channels."
-        >
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              disabled
-              className="hair text-muted-foreground cursor-not-allowed px-3.5 py-2 text-[13px] opacity-60"
-            >
-              Connect YouTube
-            </button>
-            <Label>Coming soon</Label>
-          </div>
-        </Row>
+        <SectionTitle aside={`${connected.length} connected`}>YouTube connections</SectionTitle>
+        {connected.length === 0 ? (
+          <Row
+            title="No channels connected"
+            hint="Open Channels and hit Connect on a channel to pull real analytics."
+          >
+            <p className="text-muted-foreground text-[12.5px]">Nothing connected yet.</p>
+          </Row>
+        ) : (
+          connected.map((c) => {
+            const channel = channels.find((ch) => ch.id === c.channelId);
+            return (
+              <Row
+                key={c.channelId}
+                title={channel?.handle ?? c.googleChannelTitle}
+                hint={`${c.googleChannelTitle} · ${relativeTime(c.lastSyncedAt)}`}
+              >
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => disconnect.mutate(c.channelId)}
+                    disabled={disconnect.isPending}
+                    className="text-muted-foreground hover:text-foreground transition-editorial text-[12px] tracking-[0.14em] uppercase disabled:opacity-50"
+                  >
+                    Disconnect
+                  </button>
+                  {c.syncError ? (
+                    <span className="text-danger text-[12.5px]">{c.syncError}</span>
+                  ) : null}
+                </div>
+              </Row>
+            );
+          })
+        )}
       </section>
+
 
       <section className="mb-12">
         <SectionTitle>AI provider</SectionTitle>
