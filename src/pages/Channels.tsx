@@ -378,6 +378,10 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
           </div>
 
           <div className="mt-10">
+            <PostingHeatmap clips={recent} />
+          </div>
+
+          <div className="mt-10">
             <SectionTitle aside={`${recent.length} clips`}>Recent clips</SectionTitle>
 
             <ul>
@@ -389,7 +393,7 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
                   <div className="min-w-0">
                     <div className="truncate text-[13px]">{c.title}</div>
                     <div className="text-muted-foreground mt-1 text-[11.5px]">
-                      {shortDate(c.postedAt)} · {c.duration}
+                      {shortDate(c.postedAt)}
                     </div>
                   </div>
                   <span className="num text-[15px]">{compact(c.views)}</span>
