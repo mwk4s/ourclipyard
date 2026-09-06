@@ -1,0 +1,70 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  disconnectYoutube,
+  listYoutubeConnections,
+  startYoutubeOAuth,
+  syncChannelAnalytics,
+  type ConnectionSummary,
+} from "@/lib/youtube.functions";
+
+export const youtubeConnectionsKey = ["youtube-connections"] as const;
+
+export function useYoutubeConnections() {
+  const list = useServerFn(listYoutubeConnections);
+  return useQuery<ConnectionSummary[]>({
+    queryKey: youtubeConnectionsKey,
+    queryFn: () => list(),
+    staleTime: 30_000,
+  });
+}
+
+export function useConnectionFor(channelId: string | null | undefined) {
+  const { data } = useYoutubeConnections();
+  if (!channelId) return undefined;
+  return data?.find((row) => row.channelId === channelId);
+}
+
+export function useStartYoutubeConnect() {
+  const start = useServerFn(startYoutubeOAuth);
+  return useMutation({
+    mutationFn: (channelId: string) => start({ data: { channelId } }),
+  });
+}
+
+export function useSyncChannel() {
+  const sync = useServerFn(syncChannelAnalytics);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { channelId: string; days?: number }) => sync({ data: vars }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: youtubeConnectionsKey });
+      void queryClient.invalidateQueries({ queryKey: ["channel-stats"] });
+      void queryClient.invalidateQueries({ queryKey: ["clips"] });
+      void queryClient.invalidateQueries({ queryKey: ["channels"] });
+    },
+  });
+}
+
+export function useDisconnectYoutube() {
+  const disconnect = useServerFn(disconnectYoutube);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (channelId: string) => disconnect({ data: { channelId } }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: youtubeConnectionsKey });
+    },
+  });
+}
+
+/** "synced 4h ago" style label. */
+export function relativeTime(iso: string | null): string {
+  if (!iso) return "never synced";
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.round(diff / 60000);
+  if (mins < 1) return "synced just now";
+  if (mins < 60) return `synced ${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `synced ${hours}h ago`;
+  return `synced ${Math.round(hours / 24)}d ago`;
+}
