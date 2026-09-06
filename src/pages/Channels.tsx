@@ -219,7 +219,87 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
           </div>
 
           <div className="mt-10">
+            <SectionTitle aside="30 days">Views per day</SectionTitle>
+            <div className="h-[160px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={viewsSeries} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                  <defs>
+                    <linearGradient id={`gv-${channel.id}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={channel.color} stopOpacity={0.22} />
+                      <stop offset="100%" stopColor={channel.color} stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <XAxis dataKey="i" hide />
+                  <YAxis
+                    tickFormatter={(v: number) => compact(v)}
+                    tick={{ fill: "#8A8780", fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={44}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      background: "#17171A",
+                      border: "1px solid rgba(255,255,255,0.07)",
+                      borderRadius: 2,
+                      fontSize: 12,
+                      color: "#EDEAE4",
+                    }}
+                    labelFormatter={() => ""}
+                    formatter={(v: number) => [full(v), "Views"]}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="subs"
+                    stroke={channel.color}
+                    strokeWidth={1.5}
+                    fill={`url(#gv-${channel.id})`}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="mt-10">
+            <SectionTitle aside="30 days">Avg. view %</SectionTitle>
+            <div className="h-[110px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={retentionSeries} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                  <XAxis dataKey="i" hide />
+                  <YAxis
+                    domain={[0, 100]}
+                    tickFormatter={(v: number) => `${Math.round(v)}%`}
+                    tick={{ fill: "#8A8780", fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={44}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      background: "#17171A",
+                      border: "1px solid rgba(255,255,255,0.07)",
+                      borderRadius: 2,
+                      fontSize: 12,
+                      color: "#EDEAE4",
+                    }}
+                    labelFormatter={() => ""}
+                    formatter={(v: number) => [`${v.toFixed(1)}%`, "Avg. view %"]}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="pct"
+                    stroke="#8A8780"
+                    strokeWidth={1.5}
+                    fillOpacity={0}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="mt-10">
             <SectionTitle aside={`${recent.length} clips`}>Recent clips</SectionTitle>
+
             <ul>
               {recent.map((c) => (
                 <li
