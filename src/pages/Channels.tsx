@@ -641,6 +641,22 @@ export function ChannelsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const open = channels.find((c) => c.id === openId) ?? null;
+  const { data: connections } = useYoutubeConnections();
+  const refreshAll = useSyncAllChannels();
+  const singleSync = useSyncChannel();
+  const autoSynced = useRef<Set<string>>(new Set());
+
+  const connectedCount = (connections ?? []).filter((row) => row.isConnected).length;
+
+  // A freshly connected channel has no stats yet — pull them once, automatically.
+  useEffect(() => {
+    for (const row of connections ?? []) {
+      if (!row.isConnected || row.lastSyncedAt) continue;
+      if (autoSynced.current.has(row.channelId)) continue;
+      autoSynced.current.add(row.channelId);
+      singleSync.mutate({ channelId: row.channelId });
+    }
+  }, [connections, singleSync]);
 
   // The OAuth callback must land top-level, never inside the preview frame.
   useEffect(() => {
