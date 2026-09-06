@@ -60,20 +60,31 @@ export function StatTile({
   raw,
   deltaValue,
   suffix,
+  live = false,
 }: {
   label: string;
   value: string;
   raw?: string;
   deltaValue: number;
   suffix?: string;
+  live?: boolean;
 }) {
   return (
     <div className="hair bg-surface hover:bg-raised transition-editorial p-4 sm:p-5">
-      <Label>{label}</Label>
+      <div className="flex items-center gap-2">
+        <Label>{label}</Label>
+        {live ? (
+          <span
+            aria-label="Live synced from YouTube"
+            className="bg-lime inline-block h-1.5 w-1.5 rounded-full"
+          />
+        ) : null}
+      </div>
       <div className="num mt-3 flex items-baseline gap-1 text-[42px] leading-none sm:text-[56px]">
         <span>{value}</span>
         {suffix ? <span className="text-muted-foreground text-2xl">{suffix}</span> : null}
       </div>
+
       <div className="mt-3 flex items-baseline gap-2">
         <Delta value={deltaValue} />
         <span className="text-muted-foreground text-[12px]">vs prev period</span>
