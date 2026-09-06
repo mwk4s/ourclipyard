@@ -618,6 +618,10 @@ export function ChannelsPage() {
                 <td className="px-4 py-3.5">
                   <Chip>{c.niche}</Chip>
                 </td>
+                <td className="max-w-[180px] px-4 py-3.5">
+                  <RowStatus channel={c} />
+                </td>
+
                 <td className="num px-4 py-3.5 text-[17px]">{compact(c.subscribers)}</td>
                 <td className="num px-4 py-3.5 text-[17px]">{compact(c.views30d)}</td>
                 <td className="px-4 py-3.5">
