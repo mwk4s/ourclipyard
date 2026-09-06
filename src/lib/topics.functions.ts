@@ -3,8 +3,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /** Swap this to change the model used for topic generation. */
-const DEFAULT_MODEL = "gpt-4o-mini";
-const ALLOWED_MODELS = ["gpt-4o-mini", "gpt-4o"] as const;
+const DEFAULT_MODEL = "gemini-2.5-flash";
+const ALLOWED_MODELS = ["gemini-2.5-flash", "gemini-2.5-pro"] as const;
 
 export interface Suggestion {
   title: string;
@@ -41,25 +41,24 @@ Hard rules: never repeat, rephrase, or slightly re-angle anything on the "alread
 
 function schemaFor(count: number) {
   return {
-    type: "object",
-    additionalProperties: false,
+    type: "OBJECT",
     required: ["topics"],
     properties: {
       topics: {
-        type: "array",
+        type: "ARRAY",
         minItems: count,
         maxItems: count,
         items: {
-          type: "object",
-          additionalProperties: false,
+          type: "OBJECT",
           required: ["title", "search_term", "hook", "why", "score", "suggested_date"],
+          propertyOrdering: ["title", "search_term", "hook", "why", "score", "suggested_date"],
           properties: {
-            title: { type: "string" },
-            search_term: { type: "string" },
-            hook: { type: "string" },
-            why: { type: "string" },
-            score: { type: "integer" },
-            suggested_date: { type: "string" },
+            title: { type: "STRING" },
+            search_term: { type: "STRING" },
+            hook: { type: "STRING" },
+            why: { type: "STRING" },
+            score: { type: "INTEGER" },
+            suggested_date: { type: "STRING" },
           },
         },
       },
@@ -67,22 +66,24 @@ function schemaFor(count: number) {
   } as const;
 }
 
-interface OpenAiError {
-  error?: { message?: string; code?: string; type?: string };
+interface GeminiError {
+  error?: { message?: string; status?: string };
 }
 
-function mapOpenAiFailure(status: number, body: string): string {
-  if (status === 401) return "OpenAI key is invalid";
+function mapGeminiFailure(status: number, body: string): string {
+  let parsed: GeminiError = {};
+  try {
+    parsed = JSON.parse(body) as GeminiError;
+  } catch {
+    parsed = {};
+  }
+  const message = (parsed.error?.message ?? "").toLowerCase();
+
+  if (status === 400 && message.includes("api key")) return "Gemini key is invalid";
+  if (status === 401 || status === 403) return "Gemini key is invalid";
   if (status === 429) {
-    let parsed: OpenAiError = {};
-    try {
-      parsed = JSON.parse(body) as OpenAiError;
-    } catch {
-      parsed = {};
-    }
-    const code = parsed.error?.code ?? parsed.error?.type ?? "";
-    if (code.includes("insufficient_quota")) {
-      return "OpenAI account has no credit — add billing at platform.openai.com";
+    if (message.includes("quota") || message.includes("billing")) {
+      return "Gemini account has no quota left — check billing at aistudio.google.com";
     }
     return "Rate limited, try again in a moment";
   }
@@ -93,9 +94,9 @@ export const generateTopics = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => inputSchema.parse(data))
   .handler(async ({ data, context }): Promise<GenerateResult> => {
-    const apiKey = process.env["OPENAI_API_KEY"];
+    const apiKey = process.env["GEMINI_API_KEY"];
     if (!apiKey) {
-      return { ok: false, error: "OpenAI key is not configured yet." };
+      return { ok: false, error: "Gemini key is not configured yet." };
     }
 
     const { supabase, userId } = context;
@@ -146,52 +147,50 @@ export const generateTopics = createServerFn({ method: "POST" })
       `Produce exactly ${data.count} ideas.`,
     ].join("\n");
 
+    const model = data.model ?? DEFAULT_MODEL;
+
     let response: Response;
     try {
-      response = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: data.model ?? DEFAULT_MODEL,
-          temperature: 0.9,
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT },
-            { role: "user", content: userMessage },
-          ],
-          response_format: {
-            type: "json_schema",
-            json_schema: {
-              name: "topic_suggestions",
-              strict: true,
-              schema: schemaFor(data.count),
-            },
+      response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "x-goog-api-key": apiKey,
+            "Content-Type": "application/json",
           },
-        }),
-      });
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            contents: [{ role: "user", parts: [{ text: userMessage }] }],
+            generationConfig: {
+              temperature: 0.9,
+              responseMimeType: "application/json",
+              responseSchema: schemaFor(data.count),
+            },
+          }),
+        },
+      );
     } catch {
-      return { ok: false, error: "Could not reach OpenAI. Check the connection and retry." };
+      return { ok: false, error: "Could not reach Gemini. Check the connection and retry." };
     }
 
     if (!response.ok) {
       const body = await response.text();
-      console.error(`OpenAI request failed [${response.status}]`);
-      return { ok: false, error: mapOpenAiFailure(response.status, body) };
+      console.error(`Gemini request failed [${response.status}]`);
+      return { ok: false, error: mapGeminiFailure(response.status, body) };
     }
 
     const payload = (await response.json()) as {
-      choices?: { message?: { content?: string } }[];
+      candidates?: { content?: { parts?: { text?: string }[] } }[];
     };
-    const content = payload.choices?.[0]?.message?.content;
-    if (!content) return { ok: false, error: "OpenAI returned an empty response. Retry." };
+    const content = payload.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+    if (!content.trim()) return { ok: false, error: "Gemini returned an empty response. Retry." };
 
     let parsed: { topics?: Suggestion[] };
     try {
       parsed = JSON.parse(content) as { topics?: Suggestion[] };
     } catch {
-      return { ok: false, error: "OpenAI returned an unreadable response. Retry." };
+      return { ok: false, error: "Gemini returned an unreadable response. Retry." };
     }
 
     const topics = (parsed.topics ?? []).map((t) => ({
