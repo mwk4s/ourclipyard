@@ -3,8 +3,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /** Swap this to change the model used for topic generation. */
-const DEFAULT_MODEL = "gemini-2.5-flash";
-const ALLOWED_MODELS = ["gemini-2.5-flash", "gemini-2.5-pro"] as const;
+const DEFAULT_MODEL = "gemini-3.6-flash";
+const ALLOWED_MODELS = ["gemini-3.6-flash", "gemini-3.1-pro-preview"] as const;
 
 export interface Suggestion {
   title: string;
