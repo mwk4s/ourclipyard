@@ -120,7 +120,6 @@ export const fetchTrending = createServerFn({ method: "POST" })
     }
 
     const apiKey = process.env["YOUTUBE_API_KEY"];
-    console.error("TRENDING debug key present:", Boolean(apiKey));
     if (!apiKey) return { ok: false, error: "Trending data unavailable right now" };
 
     const query = [channel.niche, channel.clip_style].filter(Boolean).join(" ").trim() || "clips";
@@ -130,11 +129,12 @@ export const fetchTrending = createServerFn({ method: "POST" })
     const searchUrl =
       `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=viewCount` +
       `&maxResults=${MAX_RESULTS}&regionCode=${encodeURIComponent(region)}` +
-      `&publishedAfter=${encodeURIComponent(publishedAfter)}&q=${encodeURIComponent(query)}`;
+      `&publishedAfter=${encodeURIComponent(publishedAfter)}&q=${encodeURIComponent(query)}` +
+      `&key=${encodeURIComponent(apiKey)}`;
 
     let ids: string[] = [];
     try {
-      const searchRes = await fetch(searchUrl, { headers: { "x-goog-api-key": apiKey } });
+      const searchRes = await fetch(searchUrl);
       if (!searchRes.ok) {
         const body = await searchRes.text();
         console.error(`YouTube search failed [${searchRes.status}]`);
@@ -145,7 +145,7 @@ export const fetchTrending = createServerFn({ method: "POST" })
         .map((item) => item.id?.videoId ?? "")
         .filter((id): id is string => id.length > 0);
     } catch (err) {
-      console.error("YouTube search request threw", err instanceof Error ? err.stack : "", "URL_LEN", searchUrl.length, searchUrl.slice(700, 780));
+      console.error("YouTube search request failed to send");
       return { ok: false, error: "Trending data unavailable right now" };
     }
 
@@ -153,12 +153,12 @@ export const fetchTrending = createServerFn({ method: "POST" })
 
     const videosUrl =
       `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails` +
-      `&id=${ids.join(",")}`;
+      `&id=${ids.join(",")}&key=${encodeURIComponent(apiKey)}`;
 
     let videos: TrendingVideo[] = [];
     const fetchedAt = new Date().toISOString();
     try {
-      const videoRes = await fetch(videosUrl, { headers: { "x-goog-api-key": apiKey } });
+      const videoRes = await fetch(videosUrl);
       if (!videoRes.ok) {
         const body = await videoRes.text();
         console.error(`YouTube videos failed [${videoRes.status}]`);
