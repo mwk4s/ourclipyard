@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  applySchedule,
   fetchWorkspace,
   insertChannel,
   insertTopics,
@@ -7,6 +8,7 @@ import {
   type ColumnId,
   type NewChannelInput,
   type NewTopicInput,
+  type ScheduleAssignment,
   type Workspace,
 } from "@/lib/db";
 import { seedDemoData } from "@/lib/demo-data";
@@ -52,6 +54,15 @@ export function useSeedDemoData() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => seedDemoData(),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: workspaceKey }),
+  });
+}
+
+/** Writes the dates chosen by "Plan the week". */
+export function useApplySchedule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (assignments: ScheduleAssignment[]) => applySchedule(assignments),
     onSuccess: () => void qc.invalidateQueries({ queryKey: workspaceKey }),
   });
 }
