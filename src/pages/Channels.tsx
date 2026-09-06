@@ -160,7 +160,10 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
           </button>
         </div>
 
+        <ConnectionBlock channel={channel} />
+
         <div className="grid grid-cols-3 gap-px bg-[var(--border)]">
+
           {[
             { l: "Subscribers", v: compact(channel.subscribers) },
             { l: "Views 30d", v: compact(channel.views30d) },
