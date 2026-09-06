@@ -4,6 +4,7 @@ import { ChannelDot, Label, PageHeader } from "@/components/ui-kit";
 import { useScope } from "@/components/channel-scope";
 import { monthLabel, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { PlanWeekDialog } from "@/components/PlanWeekDialog";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -16,6 +17,7 @@ export function CalendarPage() {
   const { data: workspace } = useWorkspace();
   const schedule = workspace.schedule;
   const [view, setView] = useState<"month" | "week">("month");
+  const [planOpen, setPlanOpen] = useState(false);
   const today = new Date();
   const [cursor, setCursor] = useState({ year: today.getFullYear(), month: today.getMonth() });
 
@@ -63,6 +65,13 @@ export function CalendarPage() {
         meta={`${events.length} scheduled posts`}
         actions={
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPlanOpen(true)}
+              className="bg-lime text-background transition-editorial px-3.5 py-2 text-[13px] font-medium tracking-tight hover:opacity-85"
+            >
+              Plan the week
+            </button>
             <div className="hair flex">
               {(["month", "week"] as const).map((v) => (
                 <button
@@ -176,6 +185,12 @@ export function CalendarPage() {
           })}
         </div>
       </div>
+
+      <PlanWeekDialog
+        open={planOpen}
+        onOpenChange={setPlanOpen}
+        channels={channels.filter((c) => inScope(c.id))}
+      />
     </div>
   );
 }

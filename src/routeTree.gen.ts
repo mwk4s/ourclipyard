@@ -18,6 +18,7 @@ import { Route as AuthenticatedChannelsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTopicsRouteImport } from './routes/_authenticated/topics'
+import { Route as ApiPublicInsightsWeeklyRouteImport } from './routes/api/public/insights/weekly'
 import { Route as ApiPublicYoutubeCallbackRouteImport } from './routes/api/public/youtube/callback'
 import { Route as ApiPublicYoutubeDoneRouteImport } from './routes/api/public/youtube/done'
 import { Route as ApiPublicYoutubeSyncAllRouteImport } from './routes/api/public/youtube/sync-all'
@@ -66,6 +67,11 @@ const AuthenticatedTopicsRoute = AuthenticatedTopicsRouteImport.update({
   path: '/topics',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicInsightsWeeklyRoute = ApiPublicInsightsWeeklyRouteImport.update({
+  id: '/api/public/insights/weekly',
+  path: '/api/public/insights/weekly',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicYoutubeCallbackRoute =
   ApiPublicYoutubeCallbackRouteImport.update({
     id: '/api/public/youtube/callback',
@@ -92,6 +98,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/topics': typeof AuthenticatedTopicsRoute
+  '/api/public/insights/weekly': typeof ApiPublicInsightsWeeklyRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
   '/api/public/youtube/done': typeof ApiPublicYoutubeDoneRoute
   '/api/public/youtube/sync-all': typeof ApiPublicYoutubeSyncAllRoute
@@ -105,6 +112,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/topics': typeof AuthenticatedTopicsRoute
+  '/api/public/insights/weekly': typeof ApiPublicInsightsWeeklyRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
   '/api/public/youtube/done': typeof ApiPublicYoutubeDoneRoute
   '/api/public/youtube/sync-all': typeof ApiPublicYoutubeSyncAllRoute
@@ -120,6 +128,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/topics': typeof AuthenticatedTopicsRoute
+  '/api/public/insights/weekly': typeof ApiPublicInsightsWeeklyRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
   '/api/public/youtube/done': typeof ApiPublicYoutubeDoneRoute
   '/api/public/youtube/sync-all': typeof ApiPublicYoutubeSyncAllRoute
@@ -135,6 +144,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/settings'
     | '/topics'
+    | '/api/public/insights/weekly'
     | '/api/public/youtube/callback'
     | '/api/public/youtube/done'
     | '/api/public/youtube/sync-all'
@@ -148,6 +158,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/settings'
     | '/topics'
+    | '/api/public/insights/weekly'
     | '/api/public/youtube/callback'
     | '/api/public/youtube/done'
     | '/api/public/youtube/sync-all'
@@ -162,6 +173,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/settings'
     | '/_authenticated/topics'
+    | '/api/public/insights/weekly'
     | '/api/public/youtube/callback'
     | '/api/public/youtube/done'
     | '/api/public/youtube/sync-all'
@@ -172,6 +184,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiPublicInsightsWeeklyRoute: typeof ApiPublicInsightsWeeklyRoute
   ApiPublicYoutubeCallbackRoute: typeof ApiPublicYoutubeCallbackRoute
   ApiPublicYoutubeDoneRoute: typeof ApiPublicYoutubeDoneRoute
   ApiPublicYoutubeSyncAllRoute: typeof ApiPublicYoutubeSyncAllRoute
@@ -242,6 +255,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTopicsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/insights/weekly': {
+      id: '/api/public/insights/weekly'
+      path: '/api/public/insights/weekly'
+      fullPath: '/api/public/insights/weekly'
+      preLoaderRoute: typeof ApiPublicInsightsWeeklyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/youtube/callback': {
       id: '/api/public/youtube/callback'
       path: '/api/public/youtube/callback'
@@ -290,6 +310,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiPublicInsightsWeeklyRoute: ApiPublicInsightsWeeklyRoute,
   ApiPublicYoutubeCallbackRoute: ApiPublicYoutubeCallbackRoute,
   ApiPublicYoutubeDoneRoute: ApiPublicYoutubeDoneRoute,
   ApiPublicYoutubeSyncAllRoute: ApiPublicYoutubeSyncAllRoute,

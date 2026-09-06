@@ -2,11 +2,13 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { generateTopics, type Suggestion } from "@/lib/topics.functions";
 import { useScope } from "@/components/channel-scope";
-import { useAddTopics } from "@/hooks/use-workspace";
+import { useAddTopics, useWorkspace } from "@/hooks/use-workspace";
 import { ChannelDot, Chip, Label } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 import { shortDate } from "@/lib/format";
 import { readModelPreference } from "@/lib/ai-preferences";
+import { findSimilar, type SimilarMatch } from "@/lib/text-match";
+import { nextDateForDay, postingHeatmap } from "@/lib/analytics-derive";
 
 const TONES = ["Punchy", "Analytical", "Deadpan", "Hype", "Documentary"] as const;
 
@@ -34,6 +36,7 @@ export function GenerateTopicsDialog({
   const { channels } = useScope();
   const addTopics = useAddTopics();
   const run = useServerFn(generateTopics);
+  const { data: workspace } = useWorkspace();
 
   const [channelId, setChannelId] = useState<string>("");
   const [keywords, setKeywords] = useState("");
@@ -50,6 +53,23 @@ export function GenerateTopicsDialog({
 
   const activeId = channelId || channels[0]?.id || "";
   const channel = channels.find((c) => c.id === activeId);
+  const existingTitles = workspace.topics
+    .filter((t) => t.channelId === activeId)
+    .map((t) => t.title);
+  const heatmap = postingHeatmap(workspace.clips.filter((c) => c.channelId === activeId));
+
+  /** A close match to something already on the board, or null. */
+  function similarTo(title: string): SimilarMatch | null {
+    return findSimilar(title, existingTitles, 0.6);
+  }
+
+  /** The channel's strongest weekday, once there is enough data to know it. */
+  function preferredDate(suggested: string): string {
+    if (heatmap.best === null) return suggested;
+    const base = new Date(`${suggested}T00:00:00`);
+    if (Number.isNaN(base.getTime())) return suggested;
+    return nextDateForDay(base, heatmap.best.day);
+  }
 
   function reset() {
     setResults(null);
@@ -84,7 +104,14 @@ export function GenerateTopicsDialog({
       } else {
         setNotice(res.notice ?? null);
         setResults(res.topics);
-        setSelected(new Set(res.topics.map((_, i) => i)));
+        // Near-duplicates stay unchecked — the user decides, nothing is blocked.
+        setSelected(
+          new Set(
+            res.topics
+              .map((t, i) => (similarTo(t.title) ? -1 : i))
+              .filter((i) => i >= 0),
+          ),
+        );
       }
     } catch {
       setError("Topic generation failed. Try again in a moment.");
@@ -113,7 +140,7 @@ export function GenerateTopicsDialog({
         hook: t.hook,
         why: t.why,
         score: t.score,
-        targetDate: t.suggested_date,
+        targetDate: preferredDate(t.suggested_date),
         source: "ai" as const,
       })),
     );
@@ -266,6 +293,7 @@ export function GenerateTopicsDialog({
             <ul className="max-h-[300px] overflow-y-auto">
               {results.map((t, i) => {
                 const on = selected.has(i);
+                const similar = similarTo(t.title);
                 return (
                   <li key={`${t.title}-${i}`}>
                     <button
@@ -292,6 +320,11 @@ export function GenerateTopicsDialog({
                         {t.evidence ? (
                           <span className="text-muted-foreground mt-1 block text-[12px] leading-snug italic">
                             {t.evidence}
+                          </span>
+                        ) : null}
+                        {similar ? (
+                          <span className="text-muted-foreground mt-1 block text-[12px] leading-snug">
+                            similar to an existing topic — “{similar.title}”
                           </span>
                         ) : null}
                         <span className="mt-2 flex flex-wrap items-center gap-1.5">

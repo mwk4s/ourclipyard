@@ -27,6 +27,8 @@ import {
   youtubeConnectionsKey,
 } from "@/hooks/use-youtube";
 import { cn } from "@/lib/utils";
+import { PostingHeatmap } from "@/components/PostingHeatmap";
+import { ACCURACY_MIN_TOPICS, predictionAccuracy } from "@/lib/analytics-derive";
 
 const COLOR_CHOICES = ["#D6FF3F", "#62B6FF", "#FF8A5B", "#A78BFA", "#4ADE80", "#F472B6"];
 
@@ -378,6 +380,10 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
           </div>
 
           <div className="mt-10">
+            <PostingHeatmap clips={recent} />
+          </div>
+
+          <div className="mt-10">
             <SectionTitle aside={`${recent.length} clips`}>Recent clips</SectionTitle>
 
             <ul>
@@ -389,7 +395,7 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
                   <div className="min-w-0">
                     <div className="truncate text-[13px]">{c.title}</div>
                     <div className="text-muted-foreground mt-1 text-[11.5px]">
-                      {shortDate(c.postedAt)} · {c.duration}
+                      {shortDate(c.postedAt)}
                     </div>
                   </div>
                   <span className="num text-[15px]">{compact(c.views)}</span>
@@ -635,6 +641,7 @@ function RowStatus({ channel }: { channel: Channel }) {
 
 export function ChannelsPage() {
   const { activeChannels, channels } = useScope();
+  const { data: workspace } = useWorkspace();
   const search = useSearch({ strict: false }) as {
     yt?: string;
     channel?: string;
@@ -649,6 +656,12 @@ export function ChannelsPage() {
   const autoSynced = useRef<Set<string>>(new Set());
 
   const connectedCount = (connections ?? []).filter((row) => row.isConnected).length;
+
+  // Predicted score vs the clip's actual percentile, once enough have scored.
+  const scopedIds = activeChannels.map((c) => c.id);
+  const accuracy = predictionAccuracy(
+    workspace.topics.filter((t) => scopedIds.includes(t.channelId)),
+  );
 
   // A freshly connected channel has no stats yet — pull them once, automatically.
   useEffect(() => {
@@ -698,6 +711,17 @@ export function ChannelsPage() {
           </div>
         }
       />
+
+      {accuracy.ready ? (
+        <p className="text-muted-foreground mb-4 text-[12.5px]">
+          Prediction accuracy — predictions off by {accuracy.meanAbsError} points on average across{" "}
+          {accuracy.scored} scored topics.
+        </p>
+      ) : (
+        <p className="text-muted-foreground mb-4 text-[12.5px]">
+          Prediction accuracy — needs {ACCURACY_MIN_TOPICS}+ scored topics ({accuracy.scored} so far).
+        </p>
+      )}
 
       {search.yt === "connected" ? (
         <p className="text-muted-foreground mb-4 text-[12.5px]">

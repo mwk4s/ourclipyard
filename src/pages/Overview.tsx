@@ -14,6 +14,7 @@ import { useWorkspace } from "@/hooks/use-workspace";
 import { TrendingPanel } from "@/components/TrendingPanel";
 import { useYoutubeConnections } from "@/hooks/use-youtube";
 import { compact, full, shortDate } from "@/lib/format";
+import { RepurposeRow, WhatsWorking } from "@/components/InsightsSection";
 
 interface Point {
   day: number;
@@ -166,6 +167,14 @@ export function OverviewPage() {
           </div>
         </div>
       </section>
+
+      <div className="mt-12">
+        <RepurposeRow channels={activeChannels} />
+      </div>
+
+      <div className="mt-12">
+        <WhatsWorking channels={activeChannels} />
+      </div>
 
       <div className="mt-12">
         <TrendingPanel channelId={activeChannels[0]?.id ?? ""} />
