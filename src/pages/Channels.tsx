@@ -569,7 +569,8 @@ function AddChannelForm({ onClose }: { onClose: () => void }) {
 
 function RowStatus({ channel }: { channel: Channel }) {
   const connection = useConnectionFor(channel.id);
-  const { connect, error, isPending } = useConnectFlow();
+  const { connect, error, fallbackUrl, isPending } = useConnectFlow();
+  const framed = useIsFramed();
 
   if (connection?.isConnected) {
     return (
@@ -580,7 +581,7 @@ function RowStatus({ channel }: { channel: Channel }) {
   }
 
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex flex-wrap items-center gap-2">
       <button
         type="button"
         onClick={(e) => {
@@ -592,6 +593,16 @@ function RowStatus({ channel }: { channel: Channel }) {
       >
         {isPending ? "Opening…" : "Connect"}
       </button>
+      {framed ? (
+        <span className="text-muted-foreground text-[11.5px]">
+          Opens in a new tab — Google sign-in can&apos;t run inside a preview frame.
+        </span>
+      ) : null}
+      {fallbackUrl ? (
+        <span onClick={(e) => e.stopPropagation()}>
+          <ConnectFallback url={fallbackUrl} />
+        </span>
+      ) : null}
       {error ? <span className="text-danger text-[12px]">{error}</span> : null}
     </span>
   );
@@ -607,6 +618,19 @@ export function ChannelsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const open = channels.find((c) => c.id === openId) ?? null;
+
+  // The OAuth callback must land top-level, never inside the preview frame.
+  useEffect(() => {
+    if (!search.yt) return;
+    if (window.self === window.top) return;
+    try {
+      window.top?.location.replace(window.location.href);
+    } catch {
+      window.location.replace(window.location.href);
+    }
+  }, [search.yt]);
+
+
 
   return (
     <div>
