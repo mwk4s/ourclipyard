@@ -3,8 +3,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /** Swap this to change the model used for topic generation. */
-const DEFAULT_MODEL = "gemini-2.5-flash";
-const ALLOWED_MODELS = ["gemini-2.5-flash", "gemini-2.5-pro"] as const;
+const DEFAULT_MODEL = "gemini-3.6-flash";
+const ALLOWED_MODELS = ["gemini-3.6-flash", "gemini-3.1-pro-preview"] as const;
 
 export interface Suggestion {
   title: string;
@@ -39,32 +39,28 @@ For every idea:
 
 Hard rules: never repeat, rephrase, or slightly re-angle anything on the "already covered" list. When top-performing clips are provided, lean into the patterns that made them work (format, framing, subject type, title shape) instead of inventing an unrelated direction.`;
 
-function schemaFor(count: number) {
-  return {
-    type: "OBJECT",
-    required: ["topics"],
-    properties: {
-      topics: {
-        type: "ARRAY",
-        minItems: count,
-        maxItems: count,
-        items: {
-          type: "OBJECT",
-          required: ["title", "search_term", "hook", "why", "score", "suggested_date"],
-          propertyOrdering: ["title", "search_term", "hook", "why", "score", "suggested_date"],
-          properties: {
-            title: { type: "STRING" },
-            search_term: { type: "STRING" },
-            hook: { type: "STRING" },
-            why: { type: "STRING" },
-            score: { type: "INTEGER" },
-            suggested_date: { type: "STRING" },
-          },
+const RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    topics: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          title: { type: "STRING" },
+          search_term: { type: "STRING" },
+          hook: { type: "STRING" },
+          why: { type: "STRING" },
+          score: { type: "INTEGER" },
+          suggested_date: { type: "STRING" },
         },
+        required: ["title", "search_term", "hook", "why", "score", "suggested_date"],
+        propertyOrdering: ["title", "search_term", "hook", "why", "score", "suggested_date"],
       },
     },
-  } as const;
-}
+  },
+  required: ["topics"],
+} as const;
 
 interface GeminiError {
   error?: { message?: string; status?: string };
@@ -77,17 +73,19 @@ function mapGeminiFailure(status: number, body: string): string {
   } catch {
     parsed = {};
   }
-  const message = (parsed.error?.message ?? "").toLowerCase();
+  const detail = `${parsed.error?.status ?? ""} ${parsed.error?.message ?? ""}`.toUpperCase();
 
-  if (status === 400 && message.includes("api key")) return "Gemini key is invalid";
-  if (status === 401 || status === 403) return "Gemini key is invalid";
-  if (status === 429) {
-    if (message.includes("quota") || message.includes("billing")) {
-      return "Gemini account has no quota left — check billing at aistudio.google.com";
-    }
-    return "Rate limited, try again in a moment";
+  if (status === 400 && detail.includes("API_KEY_INVALID")) {
+    return "Gemini API key is invalid — check the GEMINI_API_KEY secret";
   }
+  if (status === 403) return "Gemini API is not enabled for this key's project";
+  if (status === 429) return "Gemini free-tier rate limit hit — wait a minute and try again";
+  if (status === 503) return "Gemini is overloaded, retry shortly";
   return "Topic generation failed. Try again in a moment.";
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export const generateTopics = createServerFn({ method: "POST" })
@@ -148,28 +146,33 @@ export const generateTopics = createServerFn({ method: "POST" })
     ].join("\n");
 
     const model = data.model ?? DEFAULT_MODEL;
+    const requestBody = JSON.stringify({
+      system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents: [{ role: "user", parts: [{ text: userMessage }] }],
+      generationConfig: {
+        temperature: 0.9,
+        responseMimeType: "application/json",
+        responseSchema: RESPONSE_SCHEMA,
+      },
+    });
+
+    const callGemini = async (): Promise<Response> =>
+      fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: {
+          "x-goog-api-key": apiKey,
+          "Content-Type": "application/json",
+        },
+        body: requestBody,
+      });
 
     let response: Response;
     try {
-      response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "x-goog-api-key": apiKey,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-            contents: [{ role: "user", parts: [{ text: userMessage }] }],
-            generationConfig: {
-              temperature: 0.9,
-              responseMimeType: "application/json",
-              responseSchema: schemaFor(data.count),
-            },
-          }),
-        },
-      );
+      response = await callGemini();
+      if (response.status === 429 || response.status === 503) {
+        await sleep(2000);
+        response = await callGemini();
+      }
     } catch {
       return { ok: false, error: "Could not reach Gemini. Check the connection and retry." };
     }
@@ -181,9 +184,31 @@ export const generateTopics = createServerFn({ method: "POST" })
     }
 
     const payload = (await response.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
+      candidates?: {
+        finishReason?: string;
+        content?: { parts?: { text?: string }[] };
+      }[];
+      promptFeedback?: { blockReason?: string };
     };
-    const content = payload.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+
+    const candidate = payload.candidates?.[0];
+    if (!candidate) {
+      const blocked = payload.promptFeedback?.blockReason;
+      return {
+        ok: false,
+        error: blocked
+          ? "Gemini blocked this request for safety. Adjust the keywords and retry."
+          : "Gemini returned no suggestions. Retry.",
+      };
+    }
+    if (candidate.finishReason === "SAFETY" || candidate.finishReason === "PROHIBITED_CONTENT") {
+      return { ok: false, error: "Gemini blocked this request for safety. Adjust the keywords and retry." };
+    }
+    if (candidate.finishReason === "MAX_TOKENS") {
+      return { ok: false, error: "The response was cut short. Ask for fewer topics and retry." };
+    }
+
+    const content = candidate.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
     if (!content.trim()) return { ok: false, error: "Gemini returned an empty response. Retry." };
 
     let parsed: { topics?: Suggestion[] };
@@ -193,7 +218,7 @@ export const generateTopics = createServerFn({ method: "POST" })
       return { ok: false, error: "Gemini returned an unreadable response. Retry." };
     }
 
-    const topics = (parsed.topics ?? []).map((t) => ({
+    const topics = (parsed.topics ?? []).slice(0, data.count).map((t) => ({
       title: String(t.title ?? "").slice(0, 200),
       search_term: String(t.search_term ?? ""),
       hook: String(t.hook ?? ""),

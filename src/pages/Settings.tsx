@@ -27,7 +27,7 @@ const inputCls =
   "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50";
 
 export function SettingsPage() {
-  const [model, setModel] = useState<AiModel>("gemini-2.5-flash");
+  const [model, setModel] = useState<AiModel>("gemini-3.6-flash");
   const seed = useSeedDemoData();
 
   useEffect(() => setModel(readModelPreference()), []);
@@ -88,8 +88,8 @@ export function SettingsPage() {
             }}
             className={inputCls}
           >
-            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-            <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+            <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+            <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview</option>
           </select>
         </Row>
         <Row title="API key">
