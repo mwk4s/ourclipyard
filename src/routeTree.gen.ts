@@ -19,6 +19,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTopicsRouteImport } from './routes/_authenticated/topics'
 import { Route as ApiPublicYoutubeCallbackRouteImport } from './routes/api/public/youtube/callback'
+import { Route as ApiPublicYoutubeDoneRouteImport } from './routes/api/public/youtube/done'
 import { Route as ApiPublicYoutubeSyncAllRouteImport } from './routes/api/public/youtube/sync-all'
 
 const IndexRoute = IndexRouteImport.update({
@@ -71,6 +72,11 @@ const ApiPublicYoutubeCallbackRoute =
     path: '/api/public/youtube/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicYoutubeDoneRoute = ApiPublicYoutubeDoneRouteImport.update({
+  id: '/api/public/youtube/done',
+  path: '/api/public/youtube/done',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicYoutubeSyncAllRoute = ApiPublicYoutubeSyncAllRouteImport.update({
   id: '/api/public/youtube/sync-all',
   path: '/api/public/youtube/sync-all',
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/topics': typeof AuthenticatedTopicsRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
+  '/api/public/youtube/done': typeof ApiPublicYoutubeDoneRoute
   '/api/public/youtube/sync-all': typeof ApiPublicYoutubeSyncAllRoute
 }
 export interface FileRoutesByTo {
@@ -99,6 +106,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/topics': typeof AuthenticatedTopicsRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
+  '/api/public/youtube/done': typeof ApiPublicYoutubeDoneRoute
   '/api/public/youtube/sync-all': typeof ApiPublicYoutubeSyncAllRoute
 }
 export interface FileRoutesById {
@@ -113,6 +121,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/topics': typeof AuthenticatedTopicsRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
+  '/api/public/youtube/done': typeof ApiPublicYoutubeDoneRoute
   '/api/public/youtube/sync-all': typeof ApiPublicYoutubeSyncAllRoute
 }
 export interface FileRouteTypes {
@@ -127,6 +136,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/topics'
     | '/api/public/youtube/callback'
+    | '/api/public/youtube/done'
     | '/api/public/youtube/sync-all'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -139,6 +149,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/topics'
     | '/api/public/youtube/callback'
+    | '/api/public/youtube/done'
     | '/api/public/youtube/sync-all'
   id:
     | '__root__'
@@ -152,6 +163,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/topics'
     | '/api/public/youtube/callback'
+    | '/api/public/youtube/done'
     | '/api/public/youtube/sync-all'
   fileRoutesById: FileRoutesById
 }
@@ -161,6 +173,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiPublicYoutubeCallbackRoute: typeof ApiPublicYoutubeCallbackRoute
+  ApiPublicYoutubeDoneRoute: typeof ApiPublicYoutubeDoneRoute
   ApiPublicYoutubeSyncAllRoute: typeof ApiPublicYoutubeSyncAllRoute
 }
 
@@ -236,6 +249,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicYoutubeCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/youtube/done': {
+      id: '/api/public/youtube/done'
+      path: '/api/public/youtube/done'
+      fullPath: '/api/public/youtube/done'
+      preLoaderRoute: typeof ApiPublicYoutubeDoneRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/youtube/sync-all': {
       id: '/api/public/youtube/sync-all'
       path: '/api/public/youtube/sync-all'
@@ -271,6 +291,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiPublicYoutubeCallbackRoute: ApiPublicYoutubeCallbackRoute,
+  ApiPublicYoutubeDoneRoute: ApiPublicYoutubeDoneRoute,
   ApiPublicYoutubeSyncAllRoute: ApiPublicYoutubeSyncAllRoute,
 }
 export const routeTree = rootRouteImport

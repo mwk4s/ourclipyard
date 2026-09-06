@@ -61,10 +61,19 @@ export function mapGoogleFailure(status: number, body: string): string {
     .toUpperCase();
 
   if (status === 401) return "Connection expired — reconnect";
+  if (
+    detail.includes("SERVICE_DISABLED") ||
+    detail.includes("ACCESSNOTCONFIGURED") ||
+    detail.includes("HAS NOT BEEN USED IN PROJECT") ||
+    detail.includes("IS DISABLED")
+  ) {
+    return "Enable the YouTube Analytics API in Google Cloud, then sync again";
+  }
   if (status === 403 && detail.includes("INSUFFICIENTPERMISSIONS")) {
     return "Missing analytics scope — reconnect";
   }
   if (status === 403 && detail.includes("QUOTA")) return "Daily quota used up";
+  if (status === 403 && nested?.message) return nested.message.slice(0, 160);
   if (status === 403) return "Google rejected this request";
   return "Could not reach YouTube analytics right now";
 }
