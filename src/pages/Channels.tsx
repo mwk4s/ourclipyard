@@ -21,7 +21,9 @@ import {
   useConnectionFor,
   useDisconnectYoutube,
   useStartYoutubeConnect,
+  useSyncAllChannels,
   useSyncChannel,
+  useYoutubeConnections,
   youtubeConnectionsKey,
 } from "@/hooks/use-youtube";
 import { cn } from "@/lib/utils";
@@ -575,11 +577,30 @@ function RowStatus({ channel }: { channel: Channel }) {
   const connection = useConnectionFor(channel.id);
   const { connect, error, fallbackUrl, isPending } = useConnectFlow();
   const framed = useIsFramed();
+  const sync = useSyncChannel();
 
   if (connection?.isConnected) {
     return (
-      <span className="text-muted-foreground block truncate text-[12.5px]">
-        Connected · {connection.googleChannelTitle}
+      <span className="block">
+        <span className="text-muted-foreground block truncate text-[12.5px]">
+          Connected · {connection.googleChannelTitle}
+        </span>
+        <span className="mt-1 flex items-center gap-2">
+          <span className="text-muted-foreground text-[11.5px]">
+            {relativeTime(connection.lastSyncedAt)}
+          </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              sync.mutate({ channelId: channel.id });
+            }}
+            disabled={sync.isPending}
+            className={textBtn}
+          >
+            {sync.isPending ? "Refreshing…" : "Refresh"}
+          </button>
+        </span>
       </span>
     );
   }
@@ -622,6 +643,22 @@ export function ChannelsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const open = channels.find((c) => c.id === openId) ?? null;
+  const { data: connections } = useYoutubeConnections();
+  const refreshAll = useSyncAllChannels();
+  const singleSync = useSyncChannel();
+  const autoSynced = useRef<Set<string>>(new Set());
+
+  const connectedCount = (connections ?? []).filter((row) => row.isConnected).length;
+
+  // A freshly connected channel has no stats yet — pull them once, automatically.
+  useEffect(() => {
+    for (const row of connections ?? []) {
+      if (!row.isConnected || row.lastSyncedAt) continue;
+      if (autoSynced.current.has(row.channelId)) continue;
+      autoSynced.current.add(row.channelId);
+      singleSync.mutate({ channelId: row.channelId });
+    }
+  }, [connections, singleSync]);
 
   // The OAuth callback must land top-level, never inside the preview frame.
   useEffect(() => {
@@ -640,22 +677,31 @@ export function ChannelsPage() {
     <div>
       <PageHeader
         title="Channels"
-        meta={`${activeChannels.length} connected`}
+        meta={`${activeChannels.length} channels · ${connectedCount} connected`}
         actions={
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="hair hover:bg-surface transition-editorial px-4 py-2 text-[13px]"
-          >
-            Add channel
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => refreshAll.mutate()}
+              disabled={refreshAll.isPending || connectedCount === 0}
+              className="hair hover:bg-surface transition-editorial px-4 py-2 text-[13px] disabled:opacity-50"
+            >
+              {refreshAll.isPending ? "Refreshing…" : "Refresh stats"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="hair hover:bg-surface transition-editorial px-4 py-2 text-[13px]"
+            >
+              Add channel
+            </button>
+          </div>
         }
       />
 
       {search.yt === "connected" ? (
         <p className="text-muted-foreground mb-4 text-[12.5px]">
-          Connected to {search.channel ?? "your YouTube channel"} — open the channel and hit Sync
-          now.
+          Connected to {search.channel ?? "your YouTube channel"} — stats are being pulled in.
         </p>
       ) : null}
       {search.yt === "error" ? (

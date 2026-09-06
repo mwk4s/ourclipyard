@@ -66,3 +66,28 @@ export function relativeTime(iso: string | null): string {
   if (hours < 24) return `synced ${hours}h ago`;
   return `synced ${Math.round(hours / 24)}d ago`;
 }
+
+/** Syncs every connected channel in sequence and refreshes the workspace once. */
+export function useSyncAllChannels() {
+  const sync = useServerFn(syncChannelAnalytics);
+  const { data } = useYoutubeConnections();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (): Promise<{ synced: number; failed: number }> => {
+      const connected = (data ?? []).filter((row) => row.isConnected);
+      let synced = 0;
+      let failed = 0;
+      for (const row of connected) {
+        const result = await sync({ data: { channelId: row.channelId, days: 30 } });
+        if (result.ok) synced += 1;
+        else failed += 1;
+      }
+      return { synced, failed };
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: youtubeConnectionsKey });
+      void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+    },
+  });
+}

@@ -100,6 +100,15 @@ export const Route = createFileRoute("/api/public/youtube/callback")({
           return backTo(origin, { yt: "error", reason: "Could not save the connection" });
         }
 
+        // Pull the first 30 days of stats immediately so the channel is not
+        // empty when the user lands back on the app.
+        try {
+          const { syncChannel } = await import("@/lib/youtube-sync.server");
+          await syncChannel(stateRow.channel_id, 30);
+        } catch {
+          console.error("[youtube] initial sync after connect failed");
+        }
+
         return backTo(origin, { yt: "connected", channel: own.title });
       },
     },
