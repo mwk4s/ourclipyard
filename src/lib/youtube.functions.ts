@@ -43,14 +43,14 @@ export const listYoutubeConnections = createServerFn({ method: "GET" })
     const { data, error } = await supabaseAdmin
       .from("youtube_connections")
       .select(
-        "channel_id, google_channel_title, last_synced_at, sync_error, connected_at, refresh_token",
+        "channel_id, google_channel_title, last_synced_at, sync_error, connected_at, has_refresh_token",
       )
       .eq("user_id", context.userId);
 
     if (error || !data) return [];
     return data.map((row) => ({
       channelId: row.channel_id,
-      isConnected: Boolean(row.refresh_token),
+      isConnected: Boolean(row.has_refresh_token),
       googleChannelTitle: row.google_channel_title,
       lastSyncedAt: row.last_synced_at,
       syncError: row.sync_error,
