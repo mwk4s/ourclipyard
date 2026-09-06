@@ -493,8 +493,43 @@ function AddChannelForm({ onClose }: { onClose: () => void }) {
   );
 }
 
+function RowStatus({ channel }: { channel: Channel }) {
+  const connection = useConnectionFor(channel.id);
+  const { connect, error, isPending } = useConnectFlow();
+
+  if (connection?.isConnected) {
+    return (
+      <span className="text-muted-foreground block truncate text-[12.5px]">
+        Connected · {connection.googleChannelTitle}
+      </span>
+    );
+  }
+
+  return (
+    <span className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          void connect(channel.id);
+        }}
+        disabled={isPending}
+        className={textBtn}
+      >
+        {isPending ? "Opening…" : "Connect"}
+      </button>
+      {error ? <span className="text-danger text-[12px]">{error}</span> : null}
+    </span>
+  );
+}
+
 export function ChannelsPage() {
   const { activeChannels, channels } = useScope();
+  const search = useSearch({ strict: false }) as {
+    yt?: string;
+    channel?: string;
+    reason?: string;
+  };
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const open = channels.find((c) => c.id === openId) ?? null;
@@ -515,17 +550,38 @@ export function ChannelsPage() {
         }
       />
 
+      {search.yt === "connected" ? (
+        <p className="text-muted-foreground mb-4 text-[12.5px]">
+          Connected to {search.channel ?? "your YouTube channel"} — open the channel and hit Sync
+          now.
+        </p>
+      ) : null}
+      {search.yt === "error" ? (
+        <p className="text-danger mb-4 text-[12.5px]">
+          {search.reason ?? "Could not complete the connection."}
+        </p>
+      ) : null}
+
       <div className="hair overflow-x-auto">
-        <table className="w-full min-w-[860px] border-collapse text-left">
+        <table className="w-full min-w-[980px] border-collapse text-left">
           <thead>
             <tr className="hair-b bg-surface">
-              {["Channel", "Niche", "Subscribers", "Views 30d", "This week", "30 days"].map((h) => (
+              {[
+                "Channel",
+                "Niche",
+                "YouTube",
+                "Subscribers",
+                "Views 30d",
+                "This week",
+                "30 days",
+              ].map((h) => (
                 <th key={h} className="label-xs px-4 py-3 font-medium">
                   {h}
                 </th>
               ))}
             </tr>
           </thead>
+
           <tbody>
             {activeChannels.map((c) => (
               <tr
