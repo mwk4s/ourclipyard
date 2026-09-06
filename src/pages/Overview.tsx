@@ -27,7 +27,7 @@ function ChartTooltip({
   payload?: { payload: Point }[];
 }) {
   if (!active || !payload?.length) return null;
-  const p = payload[0].payload;
+  const p = payload[0]!.payload;
   return (
     <div className="hair bg-raised px-2.5 py-2">
       <div className="label-xs">{shortDate(p.date)}</div>
@@ -56,7 +56,7 @@ export function OverviewPage() {
         meta={
           scope === "all"
             ? `All channels · last 30 days`
-            : `${activeChannels[0].handle} · last 30 days`
+            : `${activeChannels[0]?.handle ?? ""} · last 30 days`
         }
         actions={
           <div className="hair text-muted-foreground hidden px-3 py-1.5 text-[12px] sm:block">

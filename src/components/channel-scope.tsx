@@ -22,7 +22,7 @@ export function ChannelScopeProvider({ children }: { children: ReactNode }) {
       scope,
       setScope,
       activeChannels,
-      channelById: (id) => channels.find((c) => c.id === id) ?? channels[0],
+      channelById: (id) => channels.find((c) => c.id === id) ?? channels[0]!,
       inScope: (channelId) => scope === "all" || channelId === scope,
     };
   }, [scope]);

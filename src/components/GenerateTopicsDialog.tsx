@@ -15,7 +15,7 @@ export function GenerateTopicsDialog({
   onOpenChange: (v: boolean) => void;
   onAdd: (topics: Topic[]) => void;
 }) {
-  const [channelId, setChannelId] = useState(channels[0].id);
+  const [channelId, setChannelId] = useState(channels[0]!.id);
   const [keywords, setKeywords] = useState("");
   const [tone, setTone] = useState<string>(TONES[0]);
   const [count, setCount] = useState(8);

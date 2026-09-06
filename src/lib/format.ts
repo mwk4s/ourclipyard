@@ -34,11 +34,12 @@ const MONTHS = [
 ];
 
 export function shortDate(iso: string): string {
-  const [y, m, day] = iso.split("-").map(Number);
-  void y;
+  const parts = iso.split("-").map(Number);
+  const m = parts[1] ?? 1;
+  const day = parts[2] ?? 1;
   return `${MONTHS[m - 1]} ${day}`;
 }
 
 export function monthLabel(year: number, month: number): string {
-  return `${MONTHS[month]} ${year}`;
+  return `${MONTHS[month] ?? ""} ${year}`;
 }

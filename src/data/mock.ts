@@ -465,7 +465,7 @@ export function combinedHistory(ids: string[] = channels.map((c) => c.id)) {
   return Array.from({ length: 30 }, (_, i) => ({
     day: i + 1,
     date: d(i - 29),
-    views: set.reduce((sum, c) => sum + c.history[i], 0),
+    views: set.reduce((sum, c) => sum + (c.history[i] ?? 0), 0),
   }));
 }
 
