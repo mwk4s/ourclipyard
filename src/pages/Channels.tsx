@@ -92,7 +92,10 @@ function useConnectFlow(): ConnectFlow {
         setError(result.error);
         return;
       }
-      const opened = window.open(result.url, "_blank", "noopener,noreferrer");
+      // Inside a preview frame the browser can route window.open back into the
+      // frame, where Google refuses to render. Always hand the user a real link.
+      const framed = window.self !== window.top;
+      const opened = framed ? null : window.open(result.url, "_blank", "noopener,noreferrer");
       if (!opened) setFallbackUrl(result.url);
       startPolling(channelId);
     } catch {
@@ -103,18 +106,19 @@ function useConnectFlow(): ConnectFlow {
   return { connect, error, fallbackUrl, isPending: start.isPending };
 }
 
-/** Popup-blocked fallback link, in the existing muted + lime language. */
+/** Manual escape hatch link, in the existing muted + lime language. */
 function ConnectFallback({ url }: { url: string | null }) {
   if (!url) return null;
   return (
     <span className="text-muted-foreground text-[12.5px]">
-      Popup blocked —{" "}
+      Ready —{" "}
       <a href={url} target="_blank" rel="noopener" className={linkCls}>
         Open Google sign-in
       </a>
     </span>
   );
 }
+
 
 
 function ConnectionBlock({ channel }: { channel: Channel }) {
