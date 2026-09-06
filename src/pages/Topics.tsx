@@ -146,13 +146,22 @@ export function TopicsPage() {
         title="Topics"
         meta={isLoading ? "Loading pipeline" : `${filtered.length} topics in pipeline`}
         actions={
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="bg-lime text-background transition-editorial px-4 py-2 text-[13px] font-medium tracking-tight hover:opacity-85"
-          >
-            Generate topics
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setFinderOpen(true)}
+              className="hair text-foreground transition-editorial hover:bg-raised px-3.5 py-2 text-[13px]"
+            >
+              Find clips
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="bg-lime text-background transition-editorial px-4 py-2 text-[13px] font-medium tracking-tight hover:opacity-85"
+            >
+              Generate topics
+            </button>
+          </div>
         }
       />
 
