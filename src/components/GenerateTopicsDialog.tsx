@@ -293,6 +293,7 @@ export function GenerateTopicsDialog({
             <ul className="max-h-[300px] overflow-y-auto">
               {results.map((t, i) => {
                 const on = selected.has(i);
+                const similar = similarTo(t.title);
                 return (
                   <li key={`${t.title}-${i}`}>
                     <button
