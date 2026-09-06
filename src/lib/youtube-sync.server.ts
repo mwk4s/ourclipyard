@@ -322,18 +322,43 @@ export async function syncChannel(channelId: string, days: number): Promise<Sync
     likes: Number(row[7] ?? 0),
     comments: Number(row[8] ?? 0),
     shares: Number(row[9] ?? 0),
-    subscribers: String(row[0] ?? "") === endDate ? subscribers : 0,
-    video_count: String(row[0] ?? "") === endDate ? videoCount : 0,
+    subscribers: 0,
+    video_count: 0,
   }));
 
-  if (statRows.length > 0) {
-    const { error } = await supabaseAdmin
-      .from("channel_stats")
-      .upsert(statRows, { onConflict: "channel_id,date" });
-    if (error) {
-      await recordSyncError(connection.id, "Could not store the synced numbers");
-      return { ok: false, error: "Could not store the synced numbers" };
-    }
+  // Analytics can legitimately return no rows for a quiet channel, and its
+  // daily data commonly trails the current date. Always persist today's
+  // public channel totals so the UI reflects the connected channel even when
+  // there was no reportable activity in the selected period.
+  const latestRow = statRows[statRows.length - 1];
+  if (latestRow) {
+    latestRow.subscribers = subscribers;
+    latestRow.video_count = videoCount;
+  } else {
+    statRows.push({
+      user_id: connection.user_id,
+      channel_id: connection.channel_id,
+      date: endDate,
+      views: 0,
+      estimated_minutes_watched: 0,
+      average_view_duration: 0,
+      average_view_percentage: 0,
+      subscribers_gained: 0,
+      subscribers_lost: 0,
+      likes: 0,
+      comments: 0,
+      shares: 0,
+      subscribers,
+      video_count: videoCount,
+    });
+  }
+
+  const { error } = await supabaseAdmin
+    .from("channel_stats")
+    .upsert(statRows, { onConflict: "channel_id,date" });
+  if (error) {
+    await recordSyncError(connection.id, "Could not store the synced numbers");
+    return { ok: false, error: "Could not store the synced numbers" };
   }
 
   // Per-video performance.
