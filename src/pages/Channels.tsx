@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearch } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { type Channel } from "@/lib/db";
 import { useAddChannel, useWorkspace } from "@/hooks/use-workspace";
@@ -21,6 +22,7 @@ import {
   useDisconnectYoutube,
   useStartYoutubeConnect,
   useSyncChannel,
+  youtubeConnectionsKey,
 } from "@/hooks/use-youtube";
 import { cn } from "@/lib/utils";
 
@@ -29,27 +31,91 @@ const COLOR_CHOICES = ["#D6FF3F", "#62B6FF", "#FF8A5B", "#A78BFA", "#4ADE80", "#
 const textBtn =
   "text-muted-foreground hover:text-foreground transition-editorial text-[12px] tracking-[0.14em] uppercase disabled:opacity-50";
 
-/** Opens the Google consent screen for one channel in a new tab. */
-function useConnectFlow() {
-  const start = useStartYoutubeConnect();
-  const [error, setError] = useState<string | null>(null);
+const linkCls = "text-[var(--lime)] hover:opacity-80 transition-editorial text-[12.5px] underline";
 
-  async function connect(channelId: string) {
+/** True when the app is rendered inside an iframe (e.g. the preview frame). */
+function useIsFramed(): boolean {
+  const [framed, setFramed] = useState(false);
+  useEffect(() => {
+    setFramed(window.self !== window.top);
+  }, []);
+  return framed;
+}
+
+interface ConnectFlow {
+  connect: (channelId: string) => Promise<void>;
+  error: string | null;
+  fallbackUrl: string | null;
+  isPending: boolean;
+}
+
+const POLL_INTERVAL_MS = 3000;
+const POLL_TIMEOUT_MS = 120_000;
+
+/** Opens the Google consent screen for one channel in a new tab, never in this frame. */
+function useConnectFlow(): ConnectFlow {
+  const start = useStartYoutubeConnect();
+  const queryClient = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
+  const timers = useRef<{ interval?: ReturnType<typeof setInterval>; timeout?: ReturnType<typeof setTimeout> }>({});
+
+  function stopPolling(): void {
+    if (timers.current.interval) clearInterval(timers.current.interval);
+    if (timers.current.timeout) clearTimeout(timers.current.timeout);
+    timers.current = {};
+  }
+
+  useEffect(() => stopPolling, []);
+
+  function startPolling(channelId: string): void {
+    stopPolling();
+    timers.current.interval = setInterval(() => {
+      void queryClient
+        .invalidateQueries({ queryKey: youtubeConnectionsKey })
+        .then(() => {
+          const rows = queryClient.getQueryData<{ channelId: string; isConnected: boolean }[]>(
+            youtubeConnectionsKey,
+          );
+          if (rows?.some((row) => row.channelId === channelId && row.isConnected)) stopPolling();
+        });
+    }, POLL_INTERVAL_MS);
+    timers.current.timeout = setTimeout(stopPolling, POLL_TIMEOUT_MS);
+  }
+
+  async function connect(channelId: string): Promise<void> {
     setError(null);
+    setFallbackUrl(null);
     try {
       const result = await start.mutateAsync(channelId);
       if (!result.ok) {
         setError(result.error);
         return;
       }
-      window.open(result.url, "_blank", "noopener,noreferrer");
+      const opened = window.open(result.url, "_blank", "noopener,noreferrer");
+      if (!opened) setFallbackUrl(result.url);
+      startPolling(channelId);
     } catch {
       setError("Could not start the connection. Try again.");
     }
   }
 
-  return { connect, error, isPending: start.isPending };
+  return { connect, error, fallbackUrl, isPending: start.isPending };
 }
+
+/** Popup-blocked fallback link, in the existing muted + lime language. */
+function ConnectFallback({ url }: { url: string | null }) {
+  if (!url) return null;
+  return (
+    <span className="text-muted-foreground text-[12.5px]">
+      Popup blocked —{" "}
+      <a href={url} target="_blank" rel="noopener" className={linkCls}>
+        Open Google sign-in
+      </a>
+    </span>
+  );
+}
+
 
 function ConnectionBlock({ channel }: { channel: Channel }) {
   const connection = useConnectionFor(channel.id);
