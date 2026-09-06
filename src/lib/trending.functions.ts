@@ -122,7 +122,7 @@ export const fetchTrending = createServerFn({ method: "POST" })
     const apiKey = process.env["YOUTUBE_API_KEY"];
     if (!apiKey) return { ok: false, error: "Trending data unavailable right now" };
 
-    const query = [channel.niche, channel.clip_style].filter(Boolean).join(" ").trim() || "clips";
+    const query = (channel.niche || "trending clips").trim();
     const publishedAfter = new Date(Date.now() - 7 * 86400 * 1000).toISOString();
     const region = channel.region || "US";
 
