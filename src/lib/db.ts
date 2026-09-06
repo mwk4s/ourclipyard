@@ -32,6 +32,7 @@ export interface Channel {
   url: string;
   history: number[];
   subsHistory: number[];
+  avgViewPctHistory: number[];
   avatarUrl?: string;
 }
 
@@ -95,6 +96,7 @@ function toChannel(row: ChannelRow, stats: StatRow[], clips: ClipRow[]): Channel
 
   const viewTotals = days.map((d) => Number(byDate.get(d)?.views ?? 0));
   const subsTotals = days.map((d) => Number(byDate.get(d)?.subscribers ?? 0));
+  const avgViewPct = days.map((d) => Number(byDate.get(d)?.average_view_percentage ?? 0));
   // Carry the last known subscriber count forward so gaps don't dip to zero.
   let carried = 0;
   const subsHistory = subsTotals.map((v) => {
@@ -120,6 +122,7 @@ function toChannel(row: ChannelRow, stats: StatRow[], clips: ClipRow[]): Channel
     url: row.channel_url ?? `youtube.com/@${name}`,
     history: viewTotals,
     subsHistory,
+    avgViewPctHistory: avgViewPct,
     ...(KNOWN_AVATARS[row.handle] ? { avatarUrl: KNOWN_AVATARS[row.handle]! } : {}),
   };
 }

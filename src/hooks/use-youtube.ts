@@ -39,9 +39,7 @@ export function useSyncChannel() {
     mutationFn: (vars: { channelId: string; days?: number }) => sync({ data: vars }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: youtubeConnectionsKey });
-      void queryClient.invalidateQueries({ queryKey: ["channel-stats"] });
-      void queryClient.invalidateQueries({ queryKey: ["clips"] });
-      void queryClient.invalidateQueries({ queryKey: ["channels"] });
+      void queryClient.invalidateQueries({ queryKey: ["workspace"] });
     },
   });
 }
