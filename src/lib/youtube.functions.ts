@@ -24,18 +24,14 @@ export type SyncResult =
   | { ok: true; days: number; videos: number; syncedAt: string }
   | { ok: false; error: string };
 
-/** Stable hosts registered with the Google OAuth client. */
+/** Stable host registered with the Google OAuth client. */
 const STABLE_DEV_ORIGIN = "https://project--b5348f79-ec8c-4f84-bef8-5e84cc26469a-dev.lovable.app";
 
 function originFromRequest(): string {
-  const request = getRequest();
-  const url = new URL(request.url);
-  const forwardedHost = request.headers.get("x-forwarded-host");
-  const forwardedProto = request.headers.get("x-forwarded-proto");
-  const origin = forwardedHost ? `${forwardedProto ?? "https"}://${forwardedHost}` : url.origin;
-  // Google only accepts redirect URIs registered on the OAuth client; editor
-  // sandbox hosts are not, so fall back to the stable preview host.
-  return origin.endsWith(".lovable.app") ? origin : STABLE_DEV_ORIGIN;
+  // Always use the one stable redirect URI registered with Google. The editor
+  // preview and production origins are not registered, so sending them causes
+  // a redirect_uri_mismatch error.
+  return STABLE_DEV_ORIGIN;
 }
 
 
