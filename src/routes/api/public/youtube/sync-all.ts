@@ -8,7 +8,7 @@ export const Route = createFileRoute("/api/public/youtube/sync-all")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const secret = process.env["YOUTUBE_SYNC_CRON_SECRET"];
+        const secret = process.env["YOUTUBE_CRON_TOKEN"];
         const provided =
           request.headers.get("x-cron-secret") ??
           request.headers.get("authorization")?.replace("Bearer ", "") ??
