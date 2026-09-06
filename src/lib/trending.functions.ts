@@ -145,7 +145,7 @@ export const fetchTrending = createServerFn({ method: "POST" })
         .map((item) => item.id?.videoId ?? "")
         .filter((id): id is string => id.length > 0);
     } catch (err) {
-      console.error("YouTube search request failed to send");
+      console.error("YT_DEBUG len", searchUrl.length, "char732", JSON.stringify(searchUrl.slice(725, 745)), err instanceof Error ? err.stack?.slice(0, 600) : "");
       return { ok: false, error: "Trending data unavailable right now" };
     }
 
