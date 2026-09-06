@@ -30,8 +30,14 @@ export function ChannelScopeProvider({ children }: { children: ReactNode }) {
   return <ScopeContext.Provider value={value}>{children}</ScopeContext.Provider>;
 }
 
+const fallbackScope: ScopeValue = {
+  scope: "all",
+  setScope: () => {},
+  activeChannels: channels,
+  channelById: (id) => channels.find((c) => c.id === id) ?? channels[0]!,
+  inScope: () => true,
+};
+
 export function useScope(): ScopeValue {
-  const ctx = useContext(ScopeContext);
-  if (!ctx) throw new Error("useScope must be used inside ChannelScopeProvider");
-  return ctx;
+  return useContext(ScopeContext) ?? fallbackScope;
 }
