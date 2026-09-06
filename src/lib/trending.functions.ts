@@ -145,7 +145,7 @@ export const fetchTrending = createServerFn({ method: "POST" })
         .map((item) => item.id?.videoId ?? "")
         .filter((id): id is string => id.length > 0);
     } catch (err) {
-      console.error("YT_DEBUG len", searchUrl.length, "char732", JSON.stringify(searchUrl.slice(725, 745)), err instanceof Error ? err.stack?.slice(0, 600) : "");
+      console.error("YouTube search request failed to send");
       return { ok: false, error: "Trending data unavailable right now" };
     }
 
@@ -179,7 +179,7 @@ export const fetchTrending = createServerFn({ method: "POST" })
         }))
         .sort((a, b) => b.views - a.views);
     } catch (err) {
-      console.error("YouTube videos request threw", err instanceof Error ? err.message : "");
+      console.error("YouTube videos request failed to send");
       return { ok: false, error: "Trending data unavailable right now" };
     }
 
