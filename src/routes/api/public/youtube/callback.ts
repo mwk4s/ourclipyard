@@ -78,6 +78,23 @@ export const Route = createFileRoute("/api/public/youtube/callback")({
           .eq("channel_id", stateRow.channel_id)
           .maybeSingle();
 
+        // Guard against linking the same YouTube account to two workspace
+        // channels, which would duplicate the same numbers in both.
+        const { data: takenBy } = await supabaseAdmin
+          .from("youtube_connections")
+          .select("channel_id")
+          .eq("user_id", stateRow.user_id)
+          .eq("google_channel_id", own.id)
+          .neq("channel_id", stateRow.channel_id)
+          .maybeSingle();
+
+        if (takenBy) {
+          return backTo(origin, {
+            yt: "error",
+            reason: `${own.title} is already connected to another channel`,
+          });
+        }
+
         const payload = {
           user_id: stateRow.user_id,
           channel_id: stateRow.channel_id,
