@@ -14,7 +14,196 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      channel_stats: {
+        Row: {
+          channel_id: string
+          created_at: string
+          date: string
+          id: string
+          subscribers: number
+          user_id: string
+          video_count: number
+          views: number
+        }
+        Insert: {
+          channel_id: string
+          created_at?: string
+          date: string
+          id?: string
+          subscribers?: number
+          user_id: string
+          video_count?: number
+          views?: number
+        }
+        Update: {
+          channel_id?: string
+          created_at?: string
+          date?: string
+          id?: string
+          subscribers?: number
+          user_id?: string
+          video_count?: number
+          views?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_stats_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      channels: {
+        Row: {
+          accent_color: string
+          audience: string
+          channel_url: string | null
+          clip_style: string
+          created_at: string
+          handle: string
+          id: string
+          niche: string
+          user_id: string
+          weekly_target: number
+          youtube_channel_id: string | null
+        }
+        Insert: {
+          accent_color?: string
+          audience?: string
+          channel_url?: string | null
+          clip_style?: string
+          created_at?: string
+          handle: string
+          id?: string
+          niche?: string
+          user_id: string
+          weekly_target?: number
+          youtube_channel_id?: string | null
+        }
+        Update: {
+          accent_color?: string
+          audience?: string
+          channel_url?: string | null
+          clip_style?: string
+          created_at?: string
+          handle?: string
+          id?: string
+          niche?: string
+          user_id?: string
+          weekly_target?: number
+          youtube_channel_id?: string | null
+        }
+        Relationships: []
+      }
+      clips: {
+        Row: {
+          channel_id: string
+          created_at: string
+          id: string
+          posted_at: string
+          title: string
+          topic_id: string | null
+          user_id: string
+          views: number
+          youtube_video_id: string | null
+        }
+        Insert: {
+          channel_id: string
+          created_at?: string
+          id?: string
+          posted_at?: string
+          title: string
+          topic_id?: string | null
+          user_id: string
+          views?: number
+          youtube_video_id?: string | null
+        }
+        Update: {
+          channel_id?: string
+          created_at?: string
+          id?: string
+          posted_at?: string
+          title?: string
+          topic_id?: string | null
+          user_id?: string
+          views?: number
+          youtube_video_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clips_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clips_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      topics: {
+        Row: {
+          channel_id: string
+          created_at: string
+          hook: string
+          id: string
+          position: number
+          score: number
+          search_term: string
+          source: Database["public"]["Enums"]["topic_source"]
+          status: Database["public"]["Enums"]["topic_status"]
+          target_date: string | null
+          title: string
+          user_id: string
+          why: string
+        }
+        Insert: {
+          channel_id: string
+          created_at?: string
+          hook?: string
+          id?: string
+          position?: number
+          score?: number
+          search_term?: string
+          source?: Database["public"]["Enums"]["topic_source"]
+          status?: Database["public"]["Enums"]["topic_status"]
+          target_date?: string | null
+          title: string
+          user_id: string
+          why?: string
+        }
+        Update: {
+          channel_id?: string
+          created_at?: string
+          hook?: string
+          id?: string
+          position?: number
+          score?: number
+          search_term?: string
+          source?: Database["public"]["Enums"]["topic_source"]
+          status?: Database["public"]["Enums"]["topic_status"]
+          target_date?: string | null
+          title?: string
+          user_id?: string
+          why?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "topics_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -23,7 +212,8 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      topic_source: "ai" | "manual"
+      topic_status: "idea" | "sourcing" | "edited" | "posted"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +340,9 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      topic_source: ["ai", "manual"],
+      topic_status: ["idea", "sourcing", "edited", "posted"],
+    },
   },
 } as const
