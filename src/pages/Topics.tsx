@@ -1,0 +1,219 @@
+import { useMemo, useState } from "react";
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import { useScope } from "@/components/channel-scope";
+import { Chip, ChannelDot, Label, PageHeader, Score, SectionTitle } from "@/components/ui-kit";
+import { COLUMNS, channels, topics as seedTopics, type ColumnId, type Topic } from "@/data/mock";
+import { shortDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { GenerateTopicsDialog } from "@/components/GenerateTopicsDialog";
+
+function TopicCard({ topic, dragging }: { topic: Topic; dragging?: boolean }) {
+  const channel = channels.find((c) => c.id === topic.channelId)!;
+  return (
+    <article
+      className={cn(
+        "bg-raised transition-editorial border-y border-r border-[var(--border)] p-3 pl-3",
+        dragging ? "opacity-90" : "hover:bg-[oklch(0.25_0.003_285)]",
+      )}
+      style={{ borderLeft: `2px solid ${channel.color}` }}
+    >
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-2">
+          <ChannelDot color={channel.color} size={6} />
+          <span className="label-xs truncate">{channel.handle.replace("@", "")}</span>
+        </span>
+        <span className="label-xs shrink-0 opacity-60">{topic.source}</span>
+      </div>
+      <h3 className="text-[13.5px] leading-snug font-medium">{topic.title}</h3>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <Chip>{topic.searchTerm}</Chip>
+        <Chip>{shortDate(topic.targetDate)}</Chip>
+        <Score value={topic.hookScore} />
+      </div>
+    </article>
+  );
+}
+
+function DraggableCard({ topic }: { topic: Topic }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: topic.id });
+  return (
+    <div
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      className={cn("cursor-grab touch-none outline-none", isDragging && "opacity-30")}
+    >
+      <TopicCard topic={topic} />
+    </div>
+  );
+}
+
+function Column({
+  id,
+  label,
+  items,
+}: {
+  id: ColumnId;
+  label: string;
+  items: Topic[];
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id });
+  return (
+    <div className="flex w-[280px] shrink-0 flex-col lg:w-auto">
+      <div className="hair-b mb-3 flex items-baseline justify-between pb-2">
+        <Label>{label}</Label>
+        <span className="num text-[13px]">{items.length}</span>
+      </div>
+      <div
+        ref={setNodeRef}
+        className={cn(
+          "transition-editorial flex min-h-[220px] flex-col gap-2 p-1",
+          isOver && "bg-surface outline outline-1 outline-[var(--lime)]/40",
+        )}
+      >
+        {items.map((t) => (
+          <DraggableCard key={t.id} topic={t} />
+        ))}
+        {items.length === 0 ? (
+          <p className="text-muted-foreground px-2 py-6 text-[12px]">Drop topics here</p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export function TopicsPage() {
+  const { scope, setScope } = useScope();
+  const [items, setItems] = useState<Topic[]>(seedTopics);
+  const [minScore, setMinScore] = useState(0);
+  const [query, setQuery] = useState("");
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+
+  const filtered = useMemo(
+    () =>
+      items.filter(
+        (t) =>
+          (scope === "all" || t.channelId === scope) &&
+          t.hookScore >= minScore &&
+          (query.trim() === "" ||
+            (t.title + t.searchTerm).toLowerCase().includes(query.trim().toLowerCase())),
+      ),
+    [items, scope, minScore, query],
+  );
+
+  function onDragEnd(e: DragEndEvent) {
+    setActiveId(null);
+    const col = e.over?.id as ColumnId | undefined;
+    if (!col) return;
+    setItems((prev) => prev.map((t) => (t.id === e.active.id ? { ...t, column: col } : t)));
+  }
+
+  const active = items.find((t) => t.id === activeId);
+
+  return (
+    <div>
+      <PageHeader
+        title="Topics"
+        meta={`${filtered.length} topics in pipeline`}
+        actions={
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="bg-lime text-background transition-editorial px-4 py-2 text-[13px] font-medium tracking-tight hover:opacity-85"
+          >
+            Generate topics
+          </button>
+        }
+      />
+
+      <div className="hair bg-surface mb-8 flex flex-wrap items-center gap-3 p-3">
+        <select
+          value={scope}
+          onChange={(e) => setScope(e.target.value)}
+          className="hair bg-raised text-foreground rounded-[2px] px-2.5 py-1.5 text-[12.5px]"
+          aria-label="Filter by channel"
+        >
+          <option value="all">All channels</option>
+          {channels.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.handle}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={minScore}
+          onChange={(e) => setMinScore(Number(e.target.value))}
+          className="hair bg-raised text-foreground rounded-[2px] px-2.5 py-1.5 text-[12.5px]"
+          aria-label="Filter by score"
+        >
+          <option value={0}>Any score</option>
+          <option value={60}>60+</option>
+          <option value={75}>75+</option>
+          <option value={85}>85+ only</option>
+        </select>
+
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search topics"
+          className="hair bg-raised text-foreground placeholder:text-muted-foreground min-w-[160px] flex-1 rounded-[2px] px-2.5 py-1.5 text-[12.5px] outline-none focus:border-[var(--lime)]/50"
+        />
+      </div>
+
+      <DndContext
+        sensors={sensors}
+        onDragStart={(e: DragStartEvent) => setActiveId(String(e.active.id))}
+        onDragEnd={onDragEnd}
+        onDragCancel={() => setActiveId(null)}
+      >
+        <div className="-mx-4 overflow-x-auto px-4 pb-4 lg:mx-0 lg:overflow-visible lg:px-0">
+          <div className="flex gap-4 lg:grid lg:grid-cols-4 lg:gap-6">
+            {COLUMNS.map((col) => (
+              <Column
+                key={col.id}
+                id={col.id}
+                label={col.label}
+                items={filtered.filter((t) => t.column === col.id)}
+              />
+            ))}
+          </div>
+        </div>
+        <DragOverlay dropAnimation={null}>
+          {active ? (
+            <div className="w-[280px]">
+              <TopicCard topic={active} dragging />
+            </div>
+          ) : null}
+        </DragOverlay>
+      </DndContext>
+
+      <section className="mt-14">
+        <SectionTitle aside="Drag cards between columns">Pipeline notes</SectionTitle>
+        <p className="text-muted-foreground max-w-[62ch] text-[13px] leading-relaxed">
+          Scores are an estimated hook strength from 0 to 100 based on search velocity and title
+          pattern. Anything above 85 is worth pulling forward in the schedule.
+        </p>
+      </section>
+
+      <GenerateTopicsDialog
+        open={open}
+        onOpenChange={setOpen}
+        onAdd={(added) => setItems((prev) => [...added, ...prev])}
+      />
+    </div>
+  );
+}
