@@ -575,11 +575,30 @@ function RowStatus({ channel }: { channel: Channel }) {
   const connection = useConnectionFor(channel.id);
   const { connect, error, fallbackUrl, isPending } = useConnectFlow();
   const framed = useIsFramed();
+  const sync = useSyncChannel();
 
   if (connection?.isConnected) {
     return (
-      <span className="text-muted-foreground block truncate text-[12.5px]">
-        Connected · {connection.googleChannelTitle}
+      <span className="block">
+        <span className="text-muted-foreground block truncate text-[12.5px]">
+          Connected · {connection.googleChannelTitle}
+        </span>
+        <span className="mt-1 flex items-center gap-2">
+          <span className="text-muted-foreground text-[11.5px]">
+            {relativeTime(connection.lastSyncedAt)}
+          </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              sync.mutate({ channelId: channel.id });
+            }}
+            disabled={sync.isPending}
+            className={textBtn}
+          >
+            {sync.isPending ? "Refreshing…" : "Refresh"}
+          </button>
+        </span>
       </span>
     );
   }
