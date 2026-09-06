@@ -12,31 +12,40 @@ import {
 } from "@dnd-kit/core";
 import { useScope } from "@/components/channel-scope";
 import { Chip, ChannelDot, Label, PageHeader, Score, SectionTitle } from "@/components/ui-kit";
-import { COLUMNS, channels, topics as seedTopics, type ColumnId, type Topic } from "@/data/mock";
+import { COLUMNS, type Channel, type ColumnId, type Topic } from "@/lib/db";
+import { useMoveTopic, useWorkspace } from "@/hooks/use-workspace";
 import { shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { GenerateTopicsDialog } from "@/components/GenerateTopicsDialog";
 
-function TopicCard({ topic, dragging }: { topic: Topic; dragging?: boolean }) {
-  const channel = channels.find((c) => c.id === topic.channelId)!;
+function TopicCard({
+  topic,
+  channel,
+  dragging,
+}: {
+  topic: Topic;
+  channel: Channel | undefined;
+  dragging?: boolean;
+}) {
+  const color = channel?.color ?? "#8A8780";
   return (
     <article
       className={cn(
         "bg-raised transition-editorial border-y border-r border-[var(--border)] p-3 pl-3",
         dragging ? "opacity-90" : "hover:bg-[oklch(0.25_0.003_285)]",
       )}
-      style={{ borderLeft: `2px solid ${channel.color}` }}
+      style={{ borderLeft: `2px solid ${color}` }}
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
-          <ChannelDot color={channel.color} size={6} />
-          <span className="label-xs truncate">{channel.handle.replace("@", "")}</span>
+          <ChannelDot color={color} size={6} />
+          <span className="label-xs truncate">{(channel?.handle ?? "").replace("@", "")}</span>
         </span>
         <span className="label-xs shrink-0 opacity-60">{topic.source}</span>
       </div>
       <h3 className="text-[13.5px] leading-snug font-medium">{topic.title}</h3>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        <Chip>{topic.searchTerm}</Chip>
+        {topic.searchTerm ? <Chip>{topic.searchTerm}</Chip> : null}
         <Chip>{shortDate(topic.targetDate)}</Chip>
         <Score value={topic.hookScore} />
       </div>
@@ -44,7 +53,7 @@ function TopicCard({ topic, dragging }: { topic: Topic; dragging?: boolean }) {
   );
 }
 
-function DraggableCard({ topic }: { topic: Topic }) {
+function DraggableCard({ topic, channel }: { topic: Topic; channel: Channel | undefined }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: topic.id });
   return (
     <div
@@ -53,7 +62,7 @@ function DraggableCard({ topic }: { topic: Topic }) {
       {...attributes}
       className={cn("cursor-grab touch-none outline-none", isDragging && "opacity-30")}
     >
-      <TopicCard topic={topic} />
+      <TopicCard topic={topic} channel={channel} />
     </div>
   );
 }
@@ -62,10 +71,12 @@ function Column({
   id,
   label,
   items,
+  channelFor,
 }: {
   id: ColumnId;
   label: string;
   items: Topic[];
+  channelFor: (id: string) => Channel | undefined;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
   return (
@@ -82,7 +93,7 @@ function Column({
         )}
       >
         {items.map((t) => (
-          <DraggableCard key={t.id} topic={t} />
+          <DraggableCard key={t.id} topic={t} channel={channelFor(t.channelId)} />
         ))}
         {items.length === 0 ? (
           <p className="text-muted-foreground px-2 py-6 text-[12px]">Drop topics here</p>
@@ -93,8 +104,9 @@ function Column({
 }
 
 export function TopicsPage() {
-  const { scope, setScope } = useScope();
-  const [items, setItems] = useState<Topic[]>(seedTopics);
+  const { scope, setScope, channels, channelById } = useScope();
+  const { data, isLoading } = useWorkspace();
+  const move = useMoveTopic();
   const [minScore, setMinScore] = useState(0);
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -107,30 +119,32 @@ export function TopicsPage() {
 
   const filtered = useMemo(
     () =>
-      items.filter(
+      data.topics.filter(
         (t) =>
           (scope === "all" || t.channelId === scope) &&
           t.hookScore >= minScore &&
           (query.trim() === "" ||
             (t.title + t.searchTerm).toLowerCase().includes(query.trim().toLowerCase())),
       ),
-    [items, scope, minScore, query],
+    [data.topics, scope, minScore, query],
   );
 
   function onDragEnd(e: DragEndEvent) {
     setActiveId(null);
     const col = e.over?.id as ColumnId | undefined;
     if (!col) return;
-    setItems((prev) => prev.map((t) => (t.id === e.active.id ? { ...t, column: col } : t)));
+    const topic = data.topics.find((t) => t.id === e.active.id);
+    if (!topic || topic.column === col) return;
+    move.mutate({ id: topic.id, status: col });
   }
 
-  const active = items.find((t) => t.id === activeId);
+  const active = data.topics.find((t) => t.id === activeId);
 
   return (
     <div>
       <PageHeader
         title="Topics"
-        meta={`${filtered.length} topics in pipeline`}
+        meta={isLoading ? "Loading pipeline" : `${filtered.length} topics in pipeline`}
         actions={
           <button
             type="button"
@@ -178,32 +192,33 @@ export function TopicsPage() {
       </div>
 
       {mounted ? (
-      <DndContext
-        sensors={sensors}
-        onDragStart={(e: DragStartEvent) => setActiveId(String(e.active.id))}
-        onDragEnd={onDragEnd}
-        onDragCancel={() => setActiveId(null)}
-      >
-        <div className="-mx-4 overflow-x-auto px-4 pb-4 lg:mx-0 lg:overflow-visible lg:px-0">
-          <div className="flex gap-4 lg:grid lg:grid-cols-4 lg:gap-6">
-            {COLUMNS.map((col) => (
-              <Column
-                key={col.id}
-                id={col.id}
-                label={col.label}
-                items={filtered.filter((t) => t.column === col.id)}
-              />
-            ))}
-          </div>
-        </div>
-        <DragOverlay dropAnimation={null}>
-          {active ? (
-            <div className="w-[280px]">
-              <TopicCard topic={active} dragging />
+        <DndContext
+          sensors={sensors}
+          onDragStart={(e: DragStartEvent) => setActiveId(String(e.active.id))}
+          onDragEnd={onDragEnd}
+          onDragCancel={() => setActiveId(null)}
+        >
+          <div className="-mx-4 overflow-x-auto px-4 pb-4 lg:mx-0 lg:overflow-visible lg:px-0">
+            <div className="flex gap-4 lg:grid lg:grid-cols-4 lg:gap-6">
+              {COLUMNS.map((col) => (
+                <Column
+                  key={col.id}
+                  id={col.id}
+                  label={col.label}
+                  items={filtered.filter((t) => t.column === col.id)}
+                  channelFor={channelById}
+                />
+              ))}
             </div>
-          ) : null}
-        </DragOverlay>
-      </DndContext>
+          </div>
+          <DragOverlay dropAnimation={null}>
+            {active ? (
+              <div className="w-[280px]">
+                <TopicCard topic={active} channel={channelById(active.channelId)} dragging />
+              </div>
+            ) : null}
+          </DragOverlay>
+        </DndContext>
       ) : (
         <div className="-mx-4 overflow-x-auto px-4 pb-4 lg:mx-0 lg:overflow-visible lg:px-0">
           <div className="flex gap-4 lg:grid lg:grid-cols-4 lg:gap-6">
@@ -219,7 +234,7 @@ export function TopicsPage() {
                   {filtered
                     .filter((t) => t.column === col.id)
                     .map((t) => (
-                      <TopicCard key={t.id} topic={t} />
+                      <TopicCard key={t.id} topic={t} channel={channelById(t.channelId)} />
                     ))}
                 </div>
               </div>
@@ -236,11 +251,7 @@ export function TopicsPage() {
         </p>
       </section>
 
-      <GenerateTopicsDialog
-        open={open}
-        onOpenChange={setOpen}
-        onAdd={(added) => setItems((prev) => [...added, ...prev])}
-      />
+      <GenerateTopicsDialog open={open} onOpenChange={setOpen} />
     </div>
   );
 }

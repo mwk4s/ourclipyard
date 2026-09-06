@@ -10,7 +10,7 @@ import {
   Score,
   StatTile,
 } from "@/components/ui-kit";
-import { combinedHistory, topics } from "@/data/mock";
+import { useWorkspace } from "@/hooks/use-workspace";
 import { compact, full, shortDate } from "@/lib/format";
 
 interface Point {
@@ -38,8 +38,19 @@ function ChartTooltip({
 
 export function OverviewPage() {
   const { activeChannels, scope } = useScope();
+  const { data: workspace } = useWorkspace();
+  const topics = workspace.topics;
 
-  const data = combinedHistory(activeChannels.map((c) => c.id));
+  const days = activeChannels[0]?.history.length ?? 30;
+  const data = Array.from({ length: days }, (_, i) => {
+    const dt = new Date();
+    dt.setDate(dt.getDate() - (days - 1 - i));
+    return {
+      day: i + 1,
+      date: dt.toISOString().slice(0, 10),
+      views: activeChannels.reduce((sum, c) => sum + (c.history[i] ?? 0), 0),
+    };
+  });
   const subs = activeChannels.reduce((s, c) => s + c.subscribers, 0);
   const views30d = activeChannels.reduce((s, c) => s + c.views30d, 0);
   const clips7d = activeChannels.reduce((s, c) => s + c.postedThisWeek, 0);

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { schedule, channels } from "@/data/mock";
+import { useWorkspace } from "@/hooks/use-workspace";
 import { ChannelDot, Label, PageHeader } from "@/components/ui-kit";
 import { useScope } from "@/components/channel-scope";
 import { monthLabel, shortDate } from "@/lib/format";
@@ -12,11 +12,14 @@ function iso(y: number, m: number, d: number): string {
 }
 
 export function CalendarPage() {
-  const { inScope, channelById } = useScope();
+  const { inScope, channelById, channels } = useScope();
+  const { data: workspace } = useWorkspace();
+  const schedule = workspace.schedule;
   const [view, setView] = useState<"month" | "week">("month");
-  const [cursor, setCursor] = useState({ year: 2026, month: 8 });
+  const today = new Date();
+  const [cursor, setCursor] = useState({ year: today.getFullYear(), month: today.getMonth() });
 
-  const events = useMemo(() => schedule.filter((s) => inScope(s.channelId)), [inScope]);
+  const events = useMemo(() => schedule.filter((s) => inScope(s.channelId)), [schedule, inScope]);
   const byDate = useMemo(() => {
     const map = new Map<string, typeof events>();
     for (const e of events) {
@@ -37,7 +40,9 @@ export function CalendarPage() {
   ];
   while (monthCells.length % 7 !== 0) monthCells.push(null);
 
-  const weekStart = 7; // Mon Sep 7 2026
+  const monday = new Date();
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const weekStart = monday.getDate();
   const weekCells = Array.from({ length: 7 }, (_, i) => weekStart + i);
 
   function shift(dir: number) {
@@ -99,7 +104,9 @@ export function CalendarPage() {
 
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-4">
         <h2 className="display text-lg font-semibold">
-          {view === "month" ? monthLabel(cursor.year, cursor.month) : "Week of Sep 7, 2026"}
+          {view === "month"
+            ? monthLabel(cursor.year, cursor.month)
+            : `Week of ${shortDate(iso(monday.getFullYear(), monday.getMonth(), monday.getDate()))}`}
         </h2>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {channels.map((c) => (
@@ -143,6 +150,7 @@ export function CalendarPage() {
                 <div className="flex flex-col gap-1">
                   {items.slice(0, view === "month" ? 3 : 12).map((e) => {
                     const ch = channelById(e.channelId);
+                    if (!ch) return null;
                     return (
                       <div
                         key={e.id}

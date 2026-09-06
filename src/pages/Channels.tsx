@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { channels, clips, topics, type Channel } from "@/data/mock";
+import { type Channel } from "@/lib/db";
+import { useAddChannel, useWorkspace } from "@/hooks/use-workspace";
 import {
   ChannelDot,
   Chip,
@@ -18,13 +19,10 @@ import { cn } from "@/lib/utils";
 const COLOR_CHOICES = ["#D6FF3F", "#62B6FF", "#FF8A5B", "#A78BFA", "#4ADE80", "#F472B6"];
 
 function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => void }) {
-  const recent = clips.filter((c) => c.channelId === channel.id);
-  const queue = topics.filter((t) => t.channelId === channel.id && t.column !== "posted");
-  const data = channel.subsHistory.map((v, i) => ({
-    i,
-    subs: v,
-    date: `2026-08-${String(8 + i).padStart(2, "0")}`,
-  }));
+  const { data } = useWorkspace();
+  const recent = data.clips.filter((c) => c.channelId === channel.id);
+  const queue = data.topics.filter((t) => t.channelId === channel.id && t.column !== "posted");
+  const subsSeries = channel.subsHistory.map((v, i) => ({ i, subs: v }));
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onClick={onClose}>
@@ -67,7 +65,7 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
           <SectionTitle aside="30 days">Subscribers over time</SectionTitle>
           <div className="h-[160px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+              <AreaChart data={subsSeries} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
                 <defs>
                   <linearGradient id={`g-${channel.id}`} x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor={channel.color} stopOpacity={0.22} />
@@ -151,17 +149,46 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
   );
 }
 
+const fieldCls =
+  "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50";
+
 function AddChannelForm({ onClose }: { onClose: () => void }) {
   const [color, setColor] = useState(COLOR_CHOICES[0]!);
+  const [handle, setHandle] = useState("");
+  const [url, setUrl] = useState("");
+  const [niche, setNiche] = useState("");
+  const [audience, setAudience] = useState("");
+  const [clipStyle, setClipStyle] = useState("");
+  const [target, setTarget] = useState(8);
+  const [error, setError] = useState<string | null>(null);
+  const addChannel = useAddChannel();
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (handle.trim() === "") {
+      setError("A handle is required.");
+      return;
+    }
+    setError(null);
+    try {
+      await addChannel.mutateAsync({
+        handle: handle.trim(),
+        channelUrl: url.trim(),
+        niche: niche.trim(),
+        audience: audience.trim(),
+        clipStyle: clipStyle.trim(),
+        weeklyTarget: target,
+        accentColor: color,
+      });
+      onClose();
+    } catch {
+      setError("Could not save that channel. Try again.");
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:items-center">
-      <form
-        className="hair bg-surface w-full max-w-[520px]"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onClose();
-        }}
-      >
+      <form className="hair bg-surface w-full max-w-[520px]" onSubmit={(e) => void submit(e)}>
         <div className="hair-b px-5 py-4">
           <Label>New channel</Label>
           <h2 className="display mt-1.5 text-xl font-semibold">Add channel</h2>
@@ -170,33 +197,61 @@ function AddChannelForm({ onClose }: { onClose: () => void }) {
           <div>
             <Label className="mb-2">Handle</Label>
             <input
+              value={handle}
+              onChange={(e) => setHandle(e.target.value)}
               placeholder="@yourchannel"
-              className="hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50"
+              className={fieldCls}
             />
           </div>
           <div>
             <Label className="mb-2">Channel URL</Label>
             <input
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
               placeholder="youtube.com/@yourchannel"
-              className="hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50"
+              className={fieldCls}
             />
           </div>
           <div>
             <Label className="mb-2">Niche</Label>
             <input
+              value={niche}
+              onChange={(e) => setNiche(e.target.value)}
               placeholder="Gaming clips"
-              className="hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50"
+              className={fieldCls}
             />
           </div>
           <div>
             <Label className="mb-2">Weekly posting target</Label>
             <input
               type="number"
-              defaultValue={8}
+              value={target}
+              onChange={(e) => setTarget(Number(e.target.value))}
               min={1}
-              className="hair bg-raised text-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50"
+              className={fieldCls}
             />
           </div>
+          <div>
+            <Label className="mb-2">Audience</Label>
+            <input
+              value={audience}
+              onChange={(e) => setAudience(e.target.value)}
+              placeholder="Fans who watch every card and argue about details"
+              className={fieldCls}
+            />
+          </div>
+          <div>
+            <Label className="mb-2">Clip style</Label>
+            <input
+              value={clipStyle}
+              onChange={(e) => setClipStyle(e.target.value)}
+              placeholder="30-60s cuts, on-screen text, slow-motion replays"
+              className={fieldCls}
+            />
+          </div>
+          <p className="text-muted-foreground text-[12px] sm:col-span-2">
+            The more specific, the better the suggestions.
+          </p>
           <div className="sm:col-span-2">
             <Label className="mb-2">Accent color</Label>
             <div className="flex gap-2">
@@ -215,6 +270,7 @@ function AddChannelForm({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           </div>
+          {error ? <p className="text-danger text-[12.5px] sm:col-span-2">{error}</p> : null}
         </div>
         <div className="hair-t flex items-center justify-between gap-3 px-5 py-4">
           <span className="text-muted-foreground text-[12px]">
@@ -230,7 +286,8 @@ function AddChannelForm({ onClose }: { onClose: () => void }) {
             </button>
             <button
               type="submit"
-              className="bg-lime text-background transition-editorial px-3.5 py-2 text-[13px] font-medium hover:opacity-85"
+              disabled={addChannel.isPending}
+              className="bg-lime text-background transition-editorial px-3.5 py-2 text-[13px] font-medium hover:opacity-85 disabled:opacity-50"
             >
               Add channel
             </button>
@@ -242,7 +299,7 @@ function AddChannelForm({ onClose }: { onClose: () => void }) {
 }
 
 export function ChannelsPage() {
-  const { activeChannels } = useScope();
+  const { activeChannels, channels } = useScope();
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const open = channels.find((c) => c.id === openId) ?? null;

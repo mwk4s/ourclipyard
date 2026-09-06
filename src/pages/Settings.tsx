@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Label, PageHeader, SectionTitle } from "@/components/ui-kit";
+import { useSeedDemoData } from "@/hooks/use-workspace";
+import { readModelPreference, writeModelPreference, type AiModel } from "@/lib/ai-preferences";
 
 function Row({
   title,
@@ -25,8 +27,10 @@ const inputCls =
   "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50";
 
 export function SettingsPage() {
-  const [provider, setProvider] = useState("claude");
-  const [key, setKey] = useState("");
+  const [model, setModel] = useState<AiModel>("gpt-4o-mini");
+  const seed = useSeedDemoData();
+
+  useEffect(() => setModel(readModelPreference()), []);
 
   return (
     <div className="max-w-[880px]">
@@ -71,20 +75,48 @@ export function SettingsPage() {
 
       <section className="mb-12">
         <SectionTitle>AI provider</SectionTitle>
-        <Row title="Model provider" hint="Used for topic generation and hook scoring.">
-          <select value={provider} onChange={(e) => setProvider(e.target.value)} className={inputCls}>
-            <option value="claude">Claude</option>
-            <option value="openai">OpenAI</option>
+        <Row title="Provider" hint="Used for topic generation and hook scoring.">
+          <div className="hair bg-raised rounded-[2px] px-2.5 py-2 text-[13px]">OpenAI</div>
+        </Row>
+        <Row title="Model">
+          <select
+            value={model}
+            onChange={(e) => {
+              const next = e.target.value as AiModel;
+              setModel(next);
+              writeModelPreference(next);
+            }}
+            className={inputCls}
+          >
+            <option value="gpt-4o-mini">gpt-4o-mini</option>
+            <option value="gpt-4o">gpt-4o</option>
           </select>
         </Row>
-        <Row title="API key" hint="Nothing is stored yet — this field is interface only.">
-          <input
-            type="password"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-            placeholder="sk-••••••••••••••••••••"
-            className={inputCls}
-          />
+        <Row title="API key">
+          <p className="text-muted-foreground text-[12.5px] leading-relaxed">
+            The key is stored server-side as a secret and never reaches the browser.
+          </p>
+        </Row>
+      </section>
+
+      <section className="mb-12">
+        <SectionTitle>Demo data</SectionTitle>
+        <Row
+          title="Load demo data"
+          hint="Adds a sample channel with 30 days of stats, topics and posted clips to your account."
+        >
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => seed.mutate()}
+              disabled={seed.isPending}
+              className="hair text-foreground transition-editorial hover:bg-raised px-3.5 py-2 text-[13px] disabled:opacity-50"
+            >
+              {seed.isPending ? "Loading…" : "Load demo data"}
+            </button>
+            {seed.isSuccess ? <Label>Loaded</Label> : null}
+            {seed.isError ? <span className="text-danger text-[12.5px]">Could not load demo data.</span> : null}
+          </div>
         </Row>
       </section>
 
