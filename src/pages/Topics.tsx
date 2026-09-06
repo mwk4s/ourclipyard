@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -99,6 +99,9 @@ export function TopicsPage() {
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => setMounted(true), []);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
@@ -174,6 +177,7 @@ export function TopicsPage() {
         />
       </div>
 
+      {mounted ? (
       <DndContext
         sensors={sensors}
         onDragStart={(e: DragStartEvent) => setActiveId(String(e.active.id))}
@@ -200,6 +204,29 @@ export function TopicsPage() {
           ) : null}
         </DragOverlay>
       </DndContext>
+      ) : (
+        <div className="-mx-4 overflow-x-auto px-4 pb-4 lg:mx-0 lg:overflow-visible lg:px-0">
+          <div className="flex gap-4 lg:grid lg:grid-cols-4 lg:gap-6">
+            {COLUMNS.map((col) => (
+              <div key={col.id} className="flex w-[280px] shrink-0 flex-col lg:w-auto">
+                <div className="hair-b mb-3 flex items-baseline justify-between pb-2">
+                  <Label>{col.label}</Label>
+                  <span className="num text-[13px]">
+                    {filtered.filter((t) => t.column === col.id).length}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-2 p-1">
+                  {filtered
+                    .filter((t) => t.column === col.id)
+                    .map((t) => (
+                      <TopicCard key={t.id} topic={t} />
+                    ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <section className="mt-14">
         <SectionTitle aside="Drag cards between columns">Pipeline notes</SectionTitle>
