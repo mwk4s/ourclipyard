@@ -119,7 +119,8 @@ function ConnectFallback({ url }: { url: string | null }) {
 
 function ConnectionBlock({ channel }: { channel: Channel }) {
   const connection = useConnectionFor(channel.id);
-  const { connect, error, isPending } = useConnectFlow();
+  const { connect, error, fallbackUrl, isPending } = useConnectFlow();
+  const framed = useIsFramed();
   const sync = useSyncChannel();
   const disconnect = useDisconnectYoutube();
   const [confirming, setConfirming] = useState(false);
@@ -139,10 +140,17 @@ function ConnectionBlock({ channel }: { channel: Channel }) {
         >
           {isPending ? "Opening…" : "Connect"}
         </button>
+        {framed ? (
+          <span className="text-muted-foreground text-[12.5px]">
+            Opens in a new tab — Google sign-in can&apos;t run inside a preview frame.
+          </span>
+        ) : null}
+        <ConnectFallback url={fallbackUrl} />
         {error ? <span className="text-danger text-[12.5px]">{error}</span> : null}
       </div>
     );
   }
+
 
   return (
     <div className="hair-b px-5 py-4">
