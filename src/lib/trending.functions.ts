@@ -72,6 +72,20 @@ export function parseDuration(value: string): number {
   return Number(d ?? 0) * 86400 + Number(h ?? 0) * 3600 + Number(min ?? 0) * 60 + Number(s ?? 0);
 }
 
+/**
+ * A channel's niche can be a long, punctuation-heavy description. YouTube's
+ * search returns nothing for those, so reduce it to a few short OR'd phrases.
+ */
+export function searchQueryFromNiche(niche: string): string {
+  const parts = niche
+    .split(/[·|,;\/\n]+/)
+    .map((part) => part.replace(/[^\p{L}\p{N}' ]+/gu, " ").replace(/\s+/g, " ").trim())
+    .filter((part) => part.length > 2)
+    .slice(0, 3);
+  if (parts.length === 0) return "trending clips";
+  return parts.map((part) => `"${part}"`).join(" | ");
+}
+
 export const fetchTrending = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => inputSchema.parse(data))
@@ -122,7 +136,7 @@ export const fetchTrending = createServerFn({ method: "POST" })
     const apiKey = process.env["YOUTUBE_API_KEY"];
     if (!apiKey) return { ok: false, error: "Trending data unavailable right now" };
 
-    const query = (channel.niche || "trending clips").trim();
+    const query = searchQueryFromNiche(channel.niche);
     const publishedAfter = new Date(Date.now() - 7 * 86400 * 1000).toISOString();
     const region = channel.region || "US";
 
