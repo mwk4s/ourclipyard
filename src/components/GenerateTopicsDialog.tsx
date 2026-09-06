@@ -322,6 +322,11 @@ export function GenerateTopicsDialog({
                             {t.evidence}
                           </span>
                         ) : null}
+                        {similar ? (
+                          <span className="text-muted-foreground mt-1 block text-[12px] leading-snug">
+                            similar to an existing topic — “{similar.title}”
+                          </span>
+                        ) : null}
                         <span className="mt-2 flex flex-wrap items-center gap-1.5">
                           {channel ? <ChannelDot color={channel.color} size={6} /> : null}
                           <Chip>{t.search_term}</Chip>
