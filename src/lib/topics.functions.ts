@@ -187,6 +187,48 @@ export const generateTopics = createServerFn({ method: "POST" })
       (topClips ?? []).map((c) => `- ${c.title} — ${Number(c.views).toLocaleString()} views`).join("\n") ||
       "- (no posted clips yet)";
 
+    // Patterns learned from this channel's real results, plus how far past
+    // predictions were off, so the model can recalibrate its own scores.
+    const { data: insightRows } = await supabase
+      .from("insights")
+      .select("finding, confidence, sample_size")
+      .eq("channel_id", channel.id)
+      .order("created_at", { ascending: false })
+      .limit(5);
+
+    const insightList =
+      (insightRows ?? [])
+        .map((row) => `- ${row.finding} (confidence ${row.confidence}, based on ${row.sample_size} clips)`)
+        .join("\n") || "- (no measured patterns yet)";
+
+    const { data: scoredRows } = await supabase
+      .from("topics")
+      .select("title, score, score_error")
+      .eq("channel_id", channel.id)
+      .not("score_error", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(15);
+
+    const errors = (scoredRows ?? []).map((row) => Number(row.score_error));
+    const calibrationNote =
+      errors.length === 0
+        ? "- (no scored predictions yet)"
+        : (() => {
+            const mean = errors.reduce((sum, value) => sum + value, 0) / errors.length;
+            const absMean =
+              errors.reduce((sum, value) => sum + Math.abs(value), 0) / errors.length;
+            const direction = mean > 3 ? "too high" : mean < -3 ? "too low" : "roughly calibrated";
+            return [
+              `- Past predictions on this channel were ${direction}, off by ${Math.round(absMean)} points on average across ${errors.length} scored ideas.`,
+              ...(scoredRows ?? [])
+                .slice(0, 6)
+                .map(
+                  (row) =>
+                    `- "${row.title}" predicted ${row.score}, actual percentile ${row.score - Number(row.score_error)}`,
+                ),
+            ].join("\n");
+          })();
+
     const { data: trendingRows } = await supabase
       .from("trending_videos")
       .select("title, channel_title, views, published_at")
@@ -271,6 +313,10 @@ export const generateTopics = createServerFn({ method: "POST" })
       `Already covered (avoid all of these):\n${coveredList}`,
       "",
       `Top-performing clips on this channel:\n${clipList}`,
+      "",
+      `Patterns that have worked on this channel (measured from real analytics):\n${insightList}`,
+      "",
+      `Score calibration — adjust your own scoring accordingly:\n${calibrationNote}`,
       "",
       `Currently trending videos in this niche (real view counts):\n${trendingList || "- (none cached)"}`,
       "",

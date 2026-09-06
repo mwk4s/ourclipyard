@@ -48,6 +48,10 @@ export interface Topic {
   column: ColumnId;
   source: "AI" | "Manual";
   position: number;
+  sourceUrl: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  scoreError: number | null;
 }
 
 export interface Clip {
@@ -55,8 +59,18 @@ export interface Clip {
   channelId: string;
   title: string;
   postedAt: string;
+  publishedAt: string | null;
   views: number;
   duration: string;
+}
+
+export interface Insight {
+  id: string;
+  channelId: string;
+  finding: string;
+  confidence: "low" | "medium" | "high";
+  sampleSize: number;
+  createdAt: string;
 }
 
 export interface ScheduledPost {
@@ -140,15 +154,19 @@ function toTopic(row: TopicRow): Topic {
     column: row.status,
     source: row.source === "ai" ? "AI" : "Manual",
     position: row.position,
+    sourceUrl: row.source_url,
+    startTime: row.start_time,
+    endTime: row.end_time,
+    scoreError: row.score_error === null ? null : Number(row.score_error),
   };
 }
-
 function toClip(row: ClipRow): Clip {
   return {
     id: row.id,
     channelId: row.channel_id,
     title: row.title,
     postedAt: row.posted_at,
+    publishedAt: row.published_at,
     views: Number(row.views),
     duration: "—",
   };
@@ -211,6 +229,10 @@ export interface NewTopicInput {
   score: number;
   targetDate: string | null;
   source: TopicSource;
+  status?: ColumnId;
+  sourceUrl?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
 }
 
 export async function insertTopics(inputs: NewTopicInput[]): Promise<void> {
@@ -233,12 +255,47 @@ export async function insertTopics(inputs: NewTopicInput[]): Promise<void> {
       why: t.why,
       score: t.score,
       target_date: t.targetDate,
-      status: "idea" as ColumnId,
+      status: t.status ?? ("idea" as ColumnId),
       source: t.source,
       position: base + i,
+      source_url: t.sourceUrl ?? null,
+      start_time: t.startTime ?? null,
+      end_time: t.endTime ?? null,
     })),
   );
   if (error) throw new Error(error.message);
+}
+
+export interface ScheduleAssignment {
+  topicId: string;
+  date: string;
+}
+
+/** Writes the dates chosen by "Plan the week" — nothing else is touched. */
+export async function applySchedule(assignments: ScheduleAssignment[]): Promise<void> {
+  for (const item of assignments) {
+    const { error } = await supabase
+      .from("topics")
+      .update({ target_date: item.date })
+      .eq("id", item.topicId);
+    if (error) throw new Error(error.message);
+  }
+}
+
+export async function fetchInsights(): Promise<Insight[]> {
+  const { data, error } = await supabase
+    .from("insights")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    channelId: row.channel_id,
+    finding: row.finding,
+    confidence: row.confidence,
+    sampleSize: row.sample_size,
+    createdAt: row.created_at,
+  }));
 }
 
 export interface NewChannelInput {

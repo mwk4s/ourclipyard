@@ -131,6 +131,7 @@ export type Database = {
           created_at: string
           id: string
           posted_at: string
+          published_at: string | null
           subscribers_gained: number
           title: string
           topic_id: string | null
@@ -144,6 +145,7 @@ export type Database = {
           created_at?: string
           id?: string
           posted_at?: string
+          published_at?: string | null
           subscribers_gained?: number
           title: string
           topic_id?: string | null
@@ -157,6 +159,7 @@ export type Database = {
           created_at?: string
           id?: string
           posted_at?: string
+          published_at?: string | null
           subscribers_gained?: number
           title?: string
           topic_id?: string | null
@@ -181,16 +184,58 @@ export type Database = {
           },
         ]
       }
+      insights: {
+        Row: {
+          channel_id: string
+          confidence: Database["public"]["Enums"]["insight_confidence"]
+          created_at: string
+          finding: string
+          id: string
+          sample_size: number
+          user_id: string
+        }
+        Insert: {
+          channel_id: string
+          confidence?: Database["public"]["Enums"]["insight_confidence"]
+          created_at?: string
+          finding: string
+          id?: string
+          sample_size?: number
+          user_id: string
+        }
+        Update: {
+          channel_id?: string
+          confidence?: Database["public"]["Enums"]["insight_confidence"]
+          created_at?: string
+          finding?: string
+          id?: string
+          sample_size?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "insights_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       topics: {
         Row: {
           channel_id: string
           created_at: string
+          end_time: string | null
           hook: string
           id: string
           position: number
           score: number
+          score_error: number | null
           search_term: string
           source: Database["public"]["Enums"]["topic_source"]
+          source_url: string | null
+          start_time: string | null
           status: Database["public"]["Enums"]["topic_status"]
           target_date: string | null
           title: string
@@ -200,12 +245,16 @@ export type Database = {
         Insert: {
           channel_id: string
           created_at?: string
+          end_time?: string | null
           hook?: string
           id?: string
           position?: number
           score?: number
+          score_error?: number | null
           search_term?: string
           source?: Database["public"]["Enums"]["topic_source"]
+          source_url?: string | null
+          start_time?: string | null
           status?: Database["public"]["Enums"]["topic_status"]
           target_date?: string | null
           title: string
@@ -215,12 +264,16 @@ export type Database = {
         Update: {
           channel_id?: string
           created_at?: string
+          end_time?: string | null
           hook?: string
           id?: string
           position?: number
           score?: number
+          score_error?: number | null
           search_term?: string
           source?: Database["public"]["Enums"]["topic_source"]
+          source_url?: string | null
+          start_time?: string | null
           status?: Database["public"]["Enums"]["topic_status"]
           target_date?: string | null
           title?: string
@@ -386,6 +439,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
+      insight_confidence: "low" | "medium" | "high"
       topic_source: "ai" | "manual"
       topic_status: "idea" | "sourcing" | "edited" | "posted"
     }
@@ -515,6 +569,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      insight_confidence: ["low", "medium", "high"],
       topic_source: ["ai", "manual"],
       topic_status: ["idea", "sourcing", "edited", "posted"],
     },
