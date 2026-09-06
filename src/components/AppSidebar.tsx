@@ -1,12 +1,14 @@
 import { Link, useRouterState } from "@tanstack/react-router";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { channels } from "@/data/mock";
 import { useScope } from "@/components/channel-scope";
 import { ChannelDot, Label } from "@/components/ui-kit";
 import { compact } from "@/lib/format";
+import { UserMenu } from "@/components/UserMenu";
 
 const NAV = [
-  { to: "/", label: "Overview" },
+  { to: "/dashboard", label: "Overview" },
   { to: "/topics", label: "Topics" },
   { to: "/channels", label: "Channels" },
   { to: "/calendar", label: "Calendar" },
@@ -20,7 +22,7 @@ export function AppSidebar() {
   return (
     <aside className="bg-surface fixed top-0 bottom-0 left-0 hidden w-[220px] flex-col border-r border-[var(--border)] lg:flex">
       <div className="hair-b px-5 py-5">
-        <Link to="/" className="display block text-[15px] font-semibold tracking-[0.22em]">
+        <Link to="/dashboard" className="display block text-[15px] font-semibold tracking-[0.22em]">
           CLIPYARD
         </Link>
         <div className="text-muted-foreground mt-1 text-[11px] tracking-[0.14em] uppercase">
@@ -99,10 +101,31 @@ export function AppSidebar() {
         })}
       </div>
 
-      <div className="hair-t text-muted-foreground px-5 py-4 text-[11px] tracking-[0.1em] uppercase">
-        Mock data · v0.1
+      <div className="hair-t px-5 py-4">
+        <UserMenu />
       </div>
     </aside>
+  );
+}
+
+function MobileUserMenu() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Account"
+        className="hair bg-raised text-muted-foreground transition-editorial rounded-[2px] px-2 py-1 text-[11px] tracking-[0.1em] uppercase"
+      >
+        Account
+      </button>
+      {open ? (
+        <div className="hair bg-surface absolute right-0 z-40 mt-2 w-[220px] p-4">
+          <UserMenu />
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -113,7 +136,7 @@ export function MobileBar() {
   return (
     <>
       <div className="bg-surface fixed top-0 right-0 left-0 z-30 flex items-center justify-between border-b border-[var(--border)] px-4 py-3 lg:hidden">
-        <Link to="/" className="display text-[13px] font-semibold tracking-[0.22em]">
+        <Link to="/dashboard" className="display text-[13px] font-semibold tracking-[0.22em]">
           CLIPYARD
         </Link>
         <div className="flex items-center gap-2">
@@ -131,6 +154,7 @@ export function MobileBar() {
             ))}
           </select>
           {scope !== "all" ? <ChannelDot color={channelById(scope).color} /> : null}
+          <MobileUserMenu />
         </div>
       </div>
 
