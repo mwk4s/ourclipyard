@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearch } from "@tanstack/react-router";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { type Channel } from "@/lib/db";
 import { useAddChannel, useWorkspace } from "@/hooks/use-workspace";
@@ -14,15 +15,126 @@ import {
 } from "@/components/ui-kit";
 import { compact, full, shortDate } from "@/lib/format";
 import { useScope } from "@/components/channel-scope";
+import {
+  relativeTime,
+  useConnectionFor,
+  useDisconnectYoutube,
+  useStartYoutubeConnect,
+  useSyncChannel,
+} from "@/hooks/use-youtube";
 import { cn } from "@/lib/utils";
 
 const COLOR_CHOICES = ["#D6FF3F", "#62B6FF", "#FF8A5B", "#A78BFA", "#4ADE80", "#F472B6"];
+
+const textBtn =
+  "text-muted-foreground hover:text-foreground transition-editorial text-[12px] tracking-[0.14em] uppercase disabled:opacity-50";
+
+/** Opens the Google consent screen for one channel in a new tab. */
+function useConnectFlow() {
+  const start = useStartYoutubeConnect();
+  const [error, setError] = useState<string | null>(null);
+
+  async function connect(channelId: string) {
+    setError(null);
+    try {
+      const result = await start.mutateAsync(channelId);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      window.open(result.url, "_blank", "noopener,noreferrer");
+    } catch {
+      setError("Could not start the connection. Try again.");
+    }
+  }
+
+  return { connect, error, isPending: start.isPending };
+}
+
+function ConnectionBlock({ channel }: { channel: Channel }) {
+  const connection = useConnectionFor(channel.id);
+  const { connect, error, isPending } = useConnectFlow();
+  const sync = useSyncChannel();
+  const disconnect = useDisconnectYoutube();
+  const [confirming, setConfirming] = useState(false);
+
+  const syncMessage = sync.data && !sync.data.ok ? sync.data.error : null;
+
+  if (!connection?.isConnected) {
+    return (
+      <div className="hair-b flex flex-wrap items-center gap-3 px-5 py-4">
+        <Label>YouTube</Label>
+        <span className="text-muted-foreground text-[12.5px]">Not connected</span>
+        <button
+          type="button"
+          onClick={() => void connect(channel.id)}
+          disabled={isPending}
+          className={textBtn}
+        >
+          {isPending ? "Opening…" : "Connect"}
+        </button>
+        {error ? <span className="text-danger text-[12.5px]">{error}</span> : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="hair-b px-5 py-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Label>YouTube</Label>
+        <span className="text-muted-foreground text-[12.5px]">
+          {connection.googleChannelTitle} · {relativeTime(connection.lastSyncedAt)}
+        </span>
+        <button
+          type="button"
+          onClick={() => sync.mutate({ channelId: channel.id })}
+          disabled={sync.isPending}
+          className={textBtn}
+        >
+          {sync.isPending ? "Syncing…" : "Sync now"}
+        </button>
+        {confirming ? (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                disconnect.mutate(channel.id);
+                setConfirming(false);
+              }}
+              className="text-danger transition-editorial text-[12px] tracking-[0.14em] uppercase"
+            >
+              Confirm disconnect
+            </button>
+            <button type="button" onClick={() => setConfirming(false)} className={textBtn}>
+              Keep
+            </button>
+          </>
+        ) : (
+          <button type="button" onClick={() => setConfirming(true)} className={textBtn}>
+            Disconnect
+          </button>
+        )}
+      </div>
+      {connection.syncError || syncMessage ? (
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <span className="text-danger text-[12.5px]">{connection.syncError ?? syncMessage}</span>
+          <button type="button" onClick={() => void connect(channel.id)} className={textBtn}>
+            Reconnect
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => void }) {
   const { data } = useWorkspace();
   const recent = data.clips.filter((c) => c.channelId === channel.id);
   const queue = data.topics.filter((t) => t.channelId === channel.id && t.column !== "posted");
   const subsSeries = channel.subsHistory.map((v, i) => ({ i, subs: v }));
+  const retentionSeries = channel.avgViewPctHistory.map((v, i) => ({ i, pct: v }));
+  const viewsSeries = channel.history.map((v, i) => ({ i, subs: v }));
+
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onClick={onClose}>
