@@ -39,9 +39,11 @@ export function GenerateTopicsDialog({
   const [keywords, setKeywords] = useState("");
   const [tone, setTone] = useState<string>(TONES[0]);
   const [count, setCount] = useState(8);
+  const [ground, setGround] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<Suggestion[] | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
 
   if (!open) return null;
@@ -54,6 +56,7 @@ export function GenerateTopicsDialog({
     setSelected(new Set());
     setLoading(false);
     setError(null);
+    setNotice(null);
   }
 
   async function generate() {
@@ -64,6 +67,7 @@ export function GenerateTopicsDialog({
     setLoading(true);
     setResults(null);
     setError(null);
+    setNotice(null);
     try {
       const res = await run({
         data: {
@@ -71,12 +75,14 @@ export function GenerateTopicsDialog({
           extraKeywords: keywords.trim() || undefined,
           tone,
           count,
+          ground,
           model: readModelPreference(),
         },
       });
       if (!res.ok) {
         setError(res.error);
       } else {
+        setNotice(res.notice ?? null);
         setResults(res.topics);
         setSelected(new Set(res.topics.map((_, i) => i)));
       }
@@ -194,6 +200,32 @@ export function GenerateTopicsDialog({
               className="accent-lime w-full"
             />
           </div>
+
+          <div className="sm:col-span-2 flex items-start justify-between gap-4">
+            <div>
+              <Label>Ground in trending data</Label>
+              <p className="text-muted-foreground mt-1 text-[12px]">
+                Searches the live web and this week's trending videos before writing ideas.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={ground}
+              onClick={() => setGround((v) => !v)}
+              className={cn(
+                "hair transition-editorial mt-0.5 h-[18px] w-[34px] shrink-0 rounded-[2px] p-[2px]",
+                ground ? "bg-lime border-[var(--lime)]" : "bg-raised",
+              )}
+            >
+              <span
+                className={cn(
+                  "block h-[12px] w-[12px] transition-editorial",
+                  ground ? "bg-background translate-x-[16px]" : "bg-muted-foreground translate-x-0",
+                )}
+              />
+            </button>
+          </div>
         </div>
 
         {loading ? (
@@ -224,6 +256,9 @@ export function GenerateTopicsDialog({
 
         {results && !loading ? (
           <div className="hair-t p-5">
+            {notice ? (
+              <p className="text-muted-foreground mb-3 text-[12px]">{notice}</p>
+            ) : null}
             <div className="mb-3 flex items-baseline justify-between">
               <Label>{results.length} suggestions</Label>
               <span className="label-xs">{selected.size} selected</span>
@@ -254,11 +289,27 @@ export function GenerateTopicsDialog({
                         <span className="text-muted-foreground mt-1 block text-[12px] leading-snug">
                           {t.hook}
                         </span>
+                        {t.evidence ? (
+                          <span className="text-muted-foreground mt-1 block text-[12px] leading-snug italic">
+                            {t.evidence}
+                          </span>
+                        ) : null}
                         <span className="mt-2 flex flex-wrap items-center gap-1.5">
                           {channel ? <ChannelDot color={channel.color} size={6} /> : null}
                           <Chip>{t.search_term}</Chip>
                           <Chip>{shortDate(t.suggested_date)}</Chip>
                           <ScoreChip value={t.score} />
+                          {t.source_url ? (
+                            <a
+                              href={t.source_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-muted-foreground hover:text-foreground transition-editorial text-[11px] tracking-[0.12em] uppercase underline"
+                            >
+                              source
+                            </a>
+                          ) : null}
                         </span>
                       </span>
                     </button>

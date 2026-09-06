@@ -11,6 +11,7 @@ import {
   StatTile,
 } from "@/components/ui-kit";
 import { useWorkspace } from "@/hooks/use-workspace";
+import { TrendingPanel } from "@/components/TrendingPanel";
 import { compact, full, shortDate } from "@/lib/format";
 
 interface Point {
@@ -151,6 +152,10 @@ export function OverviewPage() {
           </div>
         </div>
       </section>
+
+      <div className="mt-12">
+        <TrendingPanel channelId={activeChannels[0]?.id ?? ""} />
+      </div>
 
       <div className="mt-12 grid gap-10 lg:grid-cols-2 lg:gap-12">
         <section>

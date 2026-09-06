@@ -65,6 +65,7 @@ export type Database = {
           handle: string
           id: string
           niche: string
+          region: string
           user_id: string
           weekly_target: number
           youtube_channel_id: string | null
@@ -78,6 +79,7 @@ export type Database = {
           handle: string
           id?: string
           niche?: string
+          region?: string
           user_id: string
           weekly_target?: number
           youtube_channel_id?: string | null
@@ -91,6 +93,7 @@ export type Database = {
           handle?: string
           id?: string
           niche?: string
+          region?: string
           user_id?: string
           weekly_target?: number
           youtube_channel_id?: string | null
@@ -197,6 +200,56 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "topics_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trending_videos: {
+        Row: {
+          channel_id: string
+          channel_title: string
+          duration_seconds: number
+          fetched_at: string
+          id: string
+          likes: number
+          published_at: string
+          title: string
+          user_id: string
+          views: number
+          youtube_video_id: string
+        }
+        Insert: {
+          channel_id: string
+          channel_title?: string
+          duration_seconds?: number
+          fetched_at?: string
+          id?: string
+          likes?: number
+          published_at?: string
+          title?: string
+          user_id: string
+          views?: number
+          youtube_video_id: string
+        }
+        Update: {
+          channel_id?: string
+          channel_title?: string
+          duration_seconds?: number
+          fetched_at?: string
+          id?: string
+          likes?: number
+          published_at?: string
+          title?: string
+          user_id?: string
+          views?: number
+          youtube_video_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trending_videos_channel_id_fkey"
             columns: ["channel_id"]
             isOneToOne: false
             referencedRelation: "channels"
