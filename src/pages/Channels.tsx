@@ -1,0 +1,322 @@
+import { useState } from "react";
+import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { channels, clips, topics, type Channel } from "@/data/mock";
+import {
+  ChannelDot,
+  Chip,
+  Label,
+  PageHeader,
+  ProgressBar,
+  SectionTitle,
+  Score,
+  Sparkline,
+} from "@/components/ui-kit";
+import { compact, full, shortDate } from "@/lib/format";
+import { useScope } from "@/components/channel-scope";
+import { cn } from "@/lib/utils";
+
+const COLOR_CHOICES = ["#D6FF3F", "#62B6FF", "#FF8A5B", "#A78BFA", "#4ADE80", "#F472B6"];
+
+function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => void }) {
+  const recent = clips.filter((c) => c.channelId === channel.id);
+  const queue = topics.filter((t) => t.channelId === channel.id && t.column !== "posted");
+  const data = channel.subsHistory.map((v, i) => ({
+    i,
+    subs: v,
+    date: `2026-08-${String(8 + i).padStart(2, "0")}`,
+  }));
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onClick={onClose}>
+      <div
+        className="bg-surface h-full w-full max-w-[560px] overflow-y-auto border-l border-[var(--border)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="hair-b flex items-start justify-between gap-4 px-5 py-5">
+          <div className="min-w-0">
+            <div className="mb-2 flex items-center gap-2">
+              <ChannelDot color={channel.color} />
+              <Label>{channel.niche}</Label>
+            </div>
+            <h2 className="display truncate text-2xl font-semibold">{channel.name}</h2>
+            <p className="text-muted-foreground mt-1 text-[12.5px]">{channel.url}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-muted-foreground hover:text-foreground transition-editorial shrink-0 text-[12px] tracking-[0.14em] uppercase"
+          >
+            Close
+          </button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-px bg-[var(--border)]">
+          {[
+            { l: "Subscribers", v: compact(channel.subscribers) },
+            { l: "Views 30d", v: compact(channel.views30d) },
+            { l: "This week", v: `${channel.postedThisWeek}/${channel.weeklyTarget}` },
+          ].map((s) => (
+            <div key={s.l} className="bg-surface p-4">
+              <Label>{s.l}</Label>
+              <div className="num mt-2 text-[30px] leading-none">{s.v}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="px-5 py-6">
+          <SectionTitle aside="30 days">Subscribers over time</SectionTitle>
+          <div className="h-[160px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                <defs>
+                  <linearGradient id={`g-${channel.id}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={channel.color} stopOpacity={0.22} />
+                    <stop offset="100%" stopColor={channel.color} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <XAxis dataKey="i" hide />
+                <YAxis
+                  domain={["dataMin", "dataMax"]}
+                  tickFormatter={(v: number) => compact(v)}
+                  tick={{ fill: "#8A8780", fontSize: 11 }}
+                  axisLine={false}
+                  tickLine={false}
+                  width={44}
+                />
+                <Tooltip
+                  contentStyle={{
+                    background: "#17171A",
+                    border: "1px solid rgba(255,255,255,0.07)",
+                    borderRadius: 2,
+                    fontSize: 12,
+                    color: "#EDEAE4",
+                  }}
+                  labelFormatter={() => ""}
+                  formatter={(v: number) => [full(v), "Subs"]}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="subs"
+                  stroke={channel.color}
+                  strokeWidth={1.5}
+                  fill={`url(#g-${channel.id})`}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className="mt-10">
+            <SectionTitle aside={`${recent.length} clips`}>Recent clips</SectionTitle>
+            <ul>
+              {recent.map((c) => (
+                <li
+                  key={c.id}
+                  className="hair-b grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-[13px]">{c.title}</div>
+                    <div className="text-muted-foreground mt-1 text-[11.5px]">
+                      {shortDate(c.postedAt)} · {c.duration}
+                    </div>
+                  </div>
+                  <span className="num text-[15px]">{compact(c.views)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="mt-10">
+            <SectionTitle aside={`${queue.length} queued`}>Topic queue</SectionTitle>
+            <ul>
+              {queue.map((t) => (
+                <li
+                  key={t.id}
+                  className="hair-b grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-[13px]">{t.title}</div>
+                    <div className="mt-1 flex gap-1.5">
+                      <Chip>{t.column}</Chip>
+                      <Chip>{shortDate(t.targetDate)}</Chip>
+                    </div>
+                  </div>
+                  <Score value={t.hookScore} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AddChannelForm({ onClose }: { onClose: () => void }) {
+  const [color, setColor] = useState(COLOR_CHOICES[0]!);
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:items-center">
+      <form
+        className="hair bg-surface w-full max-w-[520px]"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onClose();
+        }}
+      >
+        <div className="hair-b px-5 py-4">
+          <Label>New channel</Label>
+          <h2 className="display mt-1.5 text-xl font-semibold">Add channel</h2>
+        </div>
+        <div className="grid gap-4 p-5 sm:grid-cols-2">
+          <div>
+            <Label className="mb-2">Handle</Label>
+            <input
+              placeholder="@yourchannel"
+              className="hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50"
+            />
+          </div>
+          <div>
+            <Label className="mb-2">Channel URL</Label>
+            <input
+              placeholder="youtube.com/@yourchannel"
+              className="hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50"
+            />
+          </div>
+          <div>
+            <Label className="mb-2">Niche</Label>
+            <input
+              placeholder="Gaming clips"
+              className="hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50"
+            />
+          </div>
+          <div>
+            <Label className="mb-2">Weekly posting target</Label>
+            <input
+              type="number"
+              defaultValue={8}
+              min={1}
+              className="hair bg-raised text-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <Label className="mb-2">Accent color</Label>
+            <div className="flex gap-2">
+              {COLOR_CHOICES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setColor(c)}
+                  aria-label={`Accent ${c}`}
+                  className={cn(
+                    "transition-editorial h-6 w-6 rounded-[2px]",
+                    color === c ? "outline outline-2 outline-offset-2 outline-[var(--lime)]" : "",
+                  )}
+                  style={{ background: c }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="hair-t flex items-center justify-between gap-3 px-5 py-4">
+          <span className="text-muted-foreground text-[12px]">
+            YouTube auto-sync will connect later — stats stay manual for now.
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="hair hover:bg-raised transition-editorial px-3.5 py-2 text-[13px]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="bg-lime text-background transition-editorial px-3.5 py-2 text-[13px] font-medium hover:opacity-85"
+            >
+              Add channel
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export function ChannelsPage() {
+  const { activeChannels } = useScope();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const open = channels.find((c) => c.id === openId) ?? null;
+
+  return (
+    <div>
+      <PageHeader
+        title="Channels"
+        meta={`${activeChannels.length} connected`}
+        actions={
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="hair hover:bg-surface transition-editorial px-4 py-2 text-[13px]"
+          >
+            Add channel
+          </button>
+        }
+      />
+
+      <div className="hair overflow-x-auto">
+        <table className="w-full min-w-[860px] border-collapse text-left">
+          <thead>
+            <tr className="hair-b bg-surface">
+              {["Channel", "Niche", "Subscribers", "Views 30d", "This week", "30 days"].map((h) => (
+                <th key={h} className="label-xs px-4 py-3 font-medium">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {activeChannels.map((c) => (
+              <tr
+                key={c.id}
+                onClick={() => setOpenId(c.id)}
+                className="hair-b transition-editorial cursor-pointer hover:bg-[var(--surface)]"
+              >
+                <td className="px-4 py-3.5">
+                  <div className="flex items-center gap-3">
+                    <ChannelDot color={c.color} />
+                    <span
+                      className="num grid h-8 w-8 shrink-0 place-items-center text-[15px]"
+                      style={{ background: `${c.color}1f`, color: c.color }}
+                    >
+                      {c.name[0]}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[13.5px]">{c.handle}</span>
+                      <span className="text-muted-foreground block truncate text-[11.5px]">
+                        {c.name}
+                      </span>
+                    </span>
+                  </div>
+                </td>
+                <td className="px-4 py-3.5">
+                  <Chip>{c.niche}</Chip>
+                </td>
+                <td className="num px-4 py-3.5 text-[17px]">{compact(c.subscribers)}</td>
+                <td className="num px-4 py-3.5 text-[17px]">{compact(c.views30d)}</td>
+                <td className="px-4 py-3.5">
+                  <ProgressBar value={c.postedThisWeek} target={c.weeklyTarget} color={c.color} />
+                </td>
+                <td className="px-4 py-3.5">
+                  <Sparkline data={c.history} color={c.color} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {open ? <DetailPanel channel={open} onClose={() => setOpenId(null)} /> : null}
+      {adding ? <AddChannelForm onClose={() => setAdding(false)} /> : null}
+    </div>
+  );
+}
