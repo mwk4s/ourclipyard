@@ -675,15 +675,25 @@ export function ChannelsPage() {
     <div>
       <PageHeader
         title="Channels"
-        meta={`${activeChannels.length} connected`}
+        meta={`${activeChannels.length} channels · ${connectedCount} connected`}
         actions={
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="hair hover:bg-surface transition-editorial px-4 py-2 text-[13px]"
-          >
-            Add channel
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => refreshAll.mutate()}
+              disabled={refreshAll.isPending || connectedCount === 0}
+              className="hair hover:bg-surface transition-editorial px-4 py-2 text-[13px] disabled:opacity-50"
+            >
+              {refreshAll.isPending ? "Refreshing…" : "Refresh stats"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="hair hover:bg-surface transition-editorial px-4 py-2 text-[13px]"
+            >
+              Add channel
+            </button>
+          </div>
         }
       />
 
