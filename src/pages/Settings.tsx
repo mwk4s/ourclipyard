@@ -27,7 +27,7 @@ const inputCls =
   "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50";
 
 export function SettingsPage() {
-  const [model, setModel] = useState<AiModel>("gpt-4o-mini");
+  const [model, setModel] = useState<AiModel>("gemini-2.5-flash");
   const seed = useSeedDemoData();
 
   useEffect(() => setModel(readModelPreference()), []);
@@ -76,7 +76,7 @@ export function SettingsPage() {
       <section className="mb-12">
         <SectionTitle>AI provider</SectionTitle>
         <Row title="Provider" hint="Used for topic generation and hook scoring.">
-          <div className="hair bg-raised rounded-[2px] px-2.5 py-2 text-[13px]">OpenAI</div>
+          <div className="hair bg-raised rounded-[2px] px-2.5 py-2 text-[13px]">Google Gemini</div>
         </Row>
         <Row title="Model">
           <select
@@ -88,8 +88,8 @@ export function SettingsPage() {
             }}
             className={inputCls}
           >
-            <option value="gpt-4o-mini">gpt-4o-mini</option>
-            <option value="gpt-4o">gpt-4o</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro</option>
           </select>
         </Row>
         <Row title="API key">
