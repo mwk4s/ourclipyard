@@ -130,7 +130,7 @@ function MobileUserMenu() {
 
 export function MobileBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { scope, setScope, channelById } = useScope();
+  const { scope, setScope, channelById, channels } = useScope();
 
   return (
     <>
@@ -152,7 +152,9 @@ export function MobileBar() {
               </option>
             ))}
           </select>
-          {scope !== "all" ? <ChannelDot color={channelById(scope).color} /> : null}
+          {scope !== "all" && channelById(scope) ? (
+            <ChannelDot color={channelById(scope)!.color} />
+          ) : null}
           <MobileUserMenu />
         </div>
       </div>
