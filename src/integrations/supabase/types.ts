@@ -294,6 +294,7 @@ export type Database = {
           connected_at: string
           google_channel_id: string
           google_channel_title: string
+          has_refresh_token: boolean | null
           id: string
           last_synced_at: string | null
           refresh_token: string | null
@@ -308,6 +309,7 @@ export type Database = {
           connected_at?: string
           google_channel_id: string
           google_channel_title: string
+          has_refresh_token?: boolean | null
           id?: string
           last_synced_at?: string | null
           refresh_token?: string | null
@@ -322,6 +324,7 @@ export type Database = {
           connected_at?: string
           google_channel_id?: string
           google_channel_title?: string
+          has_refresh_token?: boolean | null
           id?: string
           last_synced_at?: string | null
           refresh_token?: string | null
