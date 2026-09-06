@@ -4,7 +4,7 @@ function backTo(origin: string, params: Record<string, string>): Response {
   const search = new URLSearchParams(params).toString();
   return new Response(null, {
     status: 302,
-    headers: { Location: `${origin}/channels?${search}` },
+    headers: { Location: `${origin}/api/public/youtube/done?${search}` },
   });
 }
 
