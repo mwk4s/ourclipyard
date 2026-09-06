@@ -284,12 +284,21 @@ export function ChannelsPage() {
                 <td className="px-4 py-3.5">
                   <div className="flex items-center gap-3">
                     <ChannelDot color={c.color} />
-                    <span
-                      className="num grid h-8 w-8 shrink-0 place-items-center text-[15px]"
-                      style={{ background: `${c.color}1f`, color: c.color }}
-                    >
-                      {c.name[0]}
-                    </span>
+                    {c.avatarUrl ? (
+                      <img
+                        src={c.avatarUrl}
+                        alt={`${c.name} channel avatar`}
+                        loading="lazy"
+                        className="h-8 w-8 shrink-0 rounded-[2px] object-cover"
+                      />
+                    ) : (
+                      <span
+                        className="num grid h-8 w-8 shrink-0 place-items-center text-[15px]"
+                        style={{ background: `${c.color}1f`, color: c.color }}
+                      >
+                        {c.name[0]}
+                      </span>
+                    )}
                     <span className="min-w-0">
                       <span className="block truncate text-[13.5px]">{c.handle}</span>
                       <span className="text-muted-foreground block truncate text-[11.5px]">
