@@ -549,7 +549,7 @@ function AddChannelForm({ onClose }: { onClose: () => void }) {
         </div>
         <div className="hair-t flex items-center justify-between gap-3 px-5 py-4">
           <span className="text-muted-foreground text-[12px]">
-            YouTube auto-sync will connect later — stats stay manual for now.
+            After adding it, press Connect on the row to pull its own YouTube numbers.
           </span>
           <div className="flex gap-2">
             <button
