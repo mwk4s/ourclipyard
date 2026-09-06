@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
-import { Label, PageHeader, SectionTitle } from "@/components/ui-kit";
-import { useSeedDemoData } from "@/hooks/use-workspace";
+import { PageHeader, SectionTitle } from "@/components/ui-kit";
+import { useSeedDemoData, useWorkspace } from "@/hooks/use-workspace";
+import {
+  relativeTime,
+  useDisconnectYoutube,
+  useYoutubeConnections,
+} from "@/hooks/use-youtube";
 import { readModelPreference, writeModelPreference, type AiModel } from "@/lib/ai-preferences";
 
 function Row({
@@ -29,6 +34,11 @@ const inputCls =
 export function SettingsPage() {
   const [model, setModel] = useState<AiModel>("gemini-3.6-flash");
   const seed = useSeedDemoData();
+  const { data: connections } = useYoutubeConnections();
+  const { data: workspace } = useWorkspace();
+  const disconnect = useDisconnectYoutube();
+  const channels = workspace.channels;
+  const connected = (connections ?? []).filter((c) => c.isConnected);
 
   useEffect(() => setModel(readModelPreference()), []);
 
@@ -133,7 +143,7 @@ export function SettingsPage() {
             >
               {seed.isPending ? "Loading…" : "Load demo data"}
             </button>
-            {seed.isSuccess ? <Label>Loaded</Label> : null}
+            {seed.isSuccess ? <span className="text-muted-foreground text-[12px] tracking-[0.14em] uppercase">Loaded</span> : null}
             {seed.isError ? <span className="text-danger text-[12.5px]">Could not load demo data.</span> : null}
           </div>
         </Row>
