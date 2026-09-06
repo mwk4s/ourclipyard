@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as ChannelsRouteImport } from './routes/channels'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TopicsRouteImport } from './routes/topics'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +30,11 @@ const ChannelsRoute = ChannelsRouteImport.update({
   path: '/channels',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TopicsRoute = TopicsRouteImport.update({
   id: '/topics',
   path: '/topics',
@@ -39,12 +45,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/calendar': typeof CalendarRoute
   '/channels': typeof ChannelsRoute
+  '/settings': typeof SettingsRoute
   '/topics': typeof TopicsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/calendar': typeof CalendarRoute
   '/channels': typeof ChannelsRoute
+  '/settings': typeof SettingsRoute
   '/topics': typeof TopicsRoute
 }
 export interface FileRoutesById {
@@ -52,20 +60,22 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/calendar': typeof CalendarRoute
   '/channels': typeof ChannelsRoute
+  '/settings': typeof SettingsRoute
   '/topics': typeof TopicsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/calendar' | '/channels' | '/topics'
+  fullPaths: '/' | '/calendar' | '/channels' | '/settings' | '/topics'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/calendar' | '/channels' | '/topics'
-  id: '__root__' | '/' | '/calendar' | '/channels' | '/topics'
+  to: '/' | '/calendar' | '/channels' | '/settings' | '/topics'
+  id: '__root__' | '/' | '/calendar' | '/channels' | '/settings' | '/topics'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CalendarRoute: typeof CalendarRoute
   ChannelsRoute: typeof ChannelsRoute
+  SettingsRoute: typeof SettingsRoute
   TopicsRoute: typeof TopicsRoute
 }
 
@@ -92,6 +102,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChannelsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/topics': {
       id: '/topics'
       path: '/topics'
@@ -106,6 +123,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CalendarRoute: CalendarRoute,
   ChannelsRoute: ChannelsRoute,
+  SettingsRoute: SettingsRoute,
   TopicsRoute: TopicsRoute,
 }
 export const routeTree = rootRouteImport
