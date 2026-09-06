@@ -12,6 +12,7 @@ import {
 } from "@/components/ui-kit";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { TrendingPanel } from "@/components/TrendingPanel";
+import { useYoutubeConnections } from "@/hooks/use-youtube";
 import { compact, full, shortDate } from "@/lib/format";
 
 interface Point {
@@ -40,6 +41,7 @@ function ChartTooltip({
 export function OverviewPage() {
   const { activeChannels, scope } = useScope();
   const { data: workspace } = useWorkspace();
+  const { data: connections } = useYoutubeConnections();
   const topics = workspace.topics;
 
   const days = activeChannels[0]?.history.length ?? 30;
@@ -57,6 +59,11 @@ export function OverviewPage() {
   const clips7d = activeChannels.reduce((s, c) => s + c.postedThisWeek, 0);
   const ids = activeChannels.map((c) => c.id);
   const queue = topics.filter((t) => t.column !== "posted" && ids.includes(t.channelId));
+
+  const connectedIds = new Set(
+    (connections ?? []).filter((c) => c.isConnected).map((c) => c.channelId),
+  );
+  const anyLive = activeChannels.some((c) => connectedIds.has(c.id));
 
   const behind = activeChannels.filter((c) => c.postedThisWeek < c.weeklyTarget);
   const fresh = [...queue].sort((a, b) => b.hookScore - a.hookScore).slice(0, 5);
@@ -83,9 +90,16 @@ export function OverviewPage() {
           value={compact(subs)}
           raw={full(subs)}
           deltaValue={4.8}
+          live={anyLive}
         />
-        <StatTile label="Views (30d)" value={compact(views30d)} raw={full(views30d)} deltaValue={12.4} />
-        <StatTile label="Clips posted (7d)" value={String(clips7d)} deltaValue={-8.2} />
+        <StatTile
+          label="Views (30d)"
+          value={compact(views30d)}
+          raw={full(views30d)}
+          deltaValue={12.4}
+          live={anyLive}
+        />
+        <StatTile label="Clips posted (7d)" value={String(clips7d)} deltaValue={-8.2} live={anyLive} />
         <StatTile label="Topics in queue" value={String(queue.length)} deltaValue={21} />
       </div>
 

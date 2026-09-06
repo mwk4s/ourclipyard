@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
-import { Label, PageHeader, SectionTitle } from "@/components/ui-kit";
-import { useSeedDemoData } from "@/hooks/use-workspace";
+import { PageHeader, SectionTitle } from "@/components/ui-kit";
+import { useSeedDemoData, useWorkspace } from "@/hooks/use-workspace";
+import {
+  relativeTime,
+  useDisconnectYoutube,
+  useYoutubeConnections,
+} from "@/hooks/use-youtube";
 import { readModelPreference, writeModelPreference, type AiModel } from "@/lib/ai-preferences";
 
 function Row({
@@ -29,6 +34,11 @@ const inputCls =
 export function SettingsPage() {
   const [model, setModel] = useState<AiModel>("gemini-3.6-flash");
   const seed = useSeedDemoData();
+  const { data: connections } = useYoutubeConnections();
+  const { data: workspace } = useWorkspace();
+  const disconnect = useDisconnectYoutube();
+  const channels = workspace.channels;
+  const connected = (connections ?? []).filter((c) => c.isConnected);
 
   useEffect(() => setModel(readModelPreference()), []);
 
@@ -55,23 +65,42 @@ export function SettingsPage() {
       </section>
 
       <section className="mb-12">
-        <SectionTitle aside="Not connected">YouTube connection</SectionTitle>
-        <Row
-          title="Auto-sync stats"
-          hint="Pull subscribers, views and posted clips directly from your channels."
-        >
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              disabled
-              className="hair text-muted-foreground cursor-not-allowed px-3.5 py-2 text-[13px] opacity-60"
-            >
-              Connect YouTube
-            </button>
-            <Label>Coming soon</Label>
-          </div>
-        </Row>
+        <SectionTitle aside={`${connected.length} connected`}>YouTube connections</SectionTitle>
+        {connected.length === 0 ? (
+          <Row
+            title="No channels connected"
+            hint="Open Channels and hit Connect on a channel to pull real analytics."
+          >
+            <p className="text-muted-foreground text-[12.5px]">Nothing connected yet.</p>
+          </Row>
+        ) : (
+          connected.map((c) => {
+            const channel = channels.find((ch) => ch.id === c.channelId);
+            return (
+              <Row
+                key={c.channelId}
+                title={channel?.handle ?? c.googleChannelTitle}
+                hint={`${c.googleChannelTitle} · ${relativeTime(c.lastSyncedAt)}`}
+              >
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => disconnect.mutate(c.channelId)}
+                    disabled={disconnect.isPending}
+                    className="text-muted-foreground hover:text-foreground transition-editorial text-[12px] tracking-[0.14em] uppercase disabled:opacity-50"
+                  >
+                    Disconnect
+                  </button>
+                  {c.syncError ? (
+                    <span className="text-danger text-[12.5px]">{c.syncError}</span>
+                  ) : null}
+                </div>
+              </Row>
+            );
+          })
+        )}
       </section>
+
 
       <section className="mb-12">
         <SectionTitle>AI provider</SectionTitle>
@@ -114,7 +143,7 @@ export function SettingsPage() {
             >
               {seed.isPending ? "Loading…" : "Load demo data"}
             </button>
-            {seed.isSuccess ? <Label>Loaded</Label> : null}
+            {seed.isSuccess ? <span className="text-muted-foreground text-[12px] tracking-[0.14em] uppercase">Loaded</span> : null}
             {seed.isError ? <span className="text-danger text-[12.5px]">Could not load demo data.</span> : null}
           </div>
         </Row>

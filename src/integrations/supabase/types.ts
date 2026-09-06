@@ -16,31 +16,55 @@ export type Database = {
     Tables: {
       channel_stats: {
         Row: {
+          average_view_duration: number
+          average_view_percentage: number
           channel_id: string
+          comments: number
           created_at: string
           date: string
+          estimated_minutes_watched: number
           id: string
+          likes: number
+          shares: number
           subscribers: number
+          subscribers_gained: number
+          subscribers_lost: number
           user_id: string
           video_count: number
           views: number
         }
         Insert: {
+          average_view_duration?: number
+          average_view_percentage?: number
           channel_id: string
+          comments?: number
           created_at?: string
           date: string
+          estimated_minutes_watched?: number
           id?: string
+          likes?: number
+          shares?: number
           subscribers?: number
+          subscribers_gained?: number
+          subscribers_lost?: number
           user_id: string
           video_count?: number
           views?: number
         }
         Update: {
+          average_view_duration?: number
+          average_view_percentage?: number
           channel_id?: string
+          comments?: number
           created_at?: string
           date?: string
+          estimated_minutes_watched?: number
           id?: string
+          likes?: number
+          shares?: number
           subscribers?: number
+          subscribers_gained?: number
+          subscribers_lost?: number
           user_id?: string
           video_count?: number
           views?: number
@@ -102,10 +126,12 @@ export type Database = {
       }
       clips: {
         Row: {
+          average_view_percentage: number
           channel_id: string
           created_at: string
           id: string
           posted_at: string
+          subscribers_gained: number
           title: string
           topic_id: string | null
           user_id: string
@@ -113,10 +139,12 @@ export type Database = {
           youtube_video_id: string | null
         }
         Insert: {
+          average_view_percentage?: number
           channel_id: string
           created_at?: string
           id?: string
           posted_at?: string
+          subscribers_gained?: number
           title: string
           topic_id?: string | null
           user_id: string
@@ -124,10 +152,12 @@ export type Database = {
           youtube_video_id?: string | null
         }
         Update: {
+          average_view_percentage?: number
           channel_id?: string
           created_at?: string
           id?: string
           posted_at?: string
+          subscribers_gained?: number
           title?: string
           topic_id?: string | null
           user_id?: string
@@ -250,6 +280,94 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "trending_videos_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      youtube_connections: {
+        Row: {
+          access_token: string | null
+          channel_id: string
+          connected_at: string
+          google_channel_id: string
+          google_channel_title: string
+          id: string
+          last_synced_at: string | null
+          refresh_token: string | null
+          scopes: string
+          sync_error: string | null
+          token_expires_at: string | null
+          user_id: string
+        }
+        Insert: {
+          access_token?: string | null
+          channel_id: string
+          connected_at?: string
+          google_channel_id: string
+          google_channel_title: string
+          id?: string
+          last_synced_at?: string | null
+          refresh_token?: string | null
+          scopes?: string
+          sync_error?: string | null
+          token_expires_at?: string | null
+          user_id: string
+        }
+        Update: {
+          access_token?: string | null
+          channel_id?: string
+          connected_at?: string
+          google_channel_id?: string
+          google_channel_title?: string
+          id?: string
+          last_synced_at?: string | null
+          refresh_token?: string | null
+          scopes?: string
+          sync_error?: string | null
+          token_expires_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "youtube_connections_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: true
+            referencedRelation: "channels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      youtube_oauth_states: {
+        Row: {
+          channel_id: string
+          created_at: string
+          expires_at: string
+          redirect_uri: string
+          state: string
+          user_id: string
+        }
+        Insert: {
+          channel_id: string
+          created_at?: string
+          expires_at?: string
+          redirect_uri: string
+          state: string
+          user_id: string
+        }
+        Update: {
+          channel_id?: string
+          created_at?: string
+          expires_at?: string
+          redirect_uri?: string
+          state?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "youtube_oauth_states_channel_id_fkey"
             columns: ["channel_id"]
             isOneToOne: false
             referencedRelation: "channels"

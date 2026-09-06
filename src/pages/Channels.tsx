@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearch } from "@tanstack/react-router";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { type Channel } from "@/lib/db";
 import { useAddChannel, useWorkspace } from "@/hooks/use-workspace";
@@ -14,15 +15,126 @@ import {
 } from "@/components/ui-kit";
 import { compact, full, shortDate } from "@/lib/format";
 import { useScope } from "@/components/channel-scope";
+import {
+  relativeTime,
+  useConnectionFor,
+  useDisconnectYoutube,
+  useStartYoutubeConnect,
+  useSyncChannel,
+} from "@/hooks/use-youtube";
 import { cn } from "@/lib/utils";
 
 const COLOR_CHOICES = ["#D6FF3F", "#62B6FF", "#FF8A5B", "#A78BFA", "#4ADE80", "#F472B6"];
+
+const textBtn =
+  "text-muted-foreground hover:text-foreground transition-editorial text-[12px] tracking-[0.14em] uppercase disabled:opacity-50";
+
+/** Opens the Google consent screen for one channel in a new tab. */
+function useConnectFlow() {
+  const start = useStartYoutubeConnect();
+  const [error, setError] = useState<string | null>(null);
+
+  async function connect(channelId: string) {
+    setError(null);
+    try {
+      const result = await start.mutateAsync(channelId);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      window.open(result.url, "_blank", "noopener,noreferrer");
+    } catch {
+      setError("Could not start the connection. Try again.");
+    }
+  }
+
+  return { connect, error, isPending: start.isPending };
+}
+
+function ConnectionBlock({ channel }: { channel: Channel }) {
+  const connection = useConnectionFor(channel.id);
+  const { connect, error, isPending } = useConnectFlow();
+  const sync = useSyncChannel();
+  const disconnect = useDisconnectYoutube();
+  const [confirming, setConfirming] = useState(false);
+
+  const syncMessage = sync.data && !sync.data.ok ? sync.data.error : null;
+
+  if (!connection?.isConnected) {
+    return (
+      <div className="hair-b flex flex-wrap items-center gap-3 px-5 py-4">
+        <Label>YouTube</Label>
+        <span className="text-muted-foreground text-[12.5px]">Not connected</span>
+        <button
+          type="button"
+          onClick={() => void connect(channel.id)}
+          disabled={isPending}
+          className={textBtn}
+        >
+          {isPending ? "Opening…" : "Connect"}
+        </button>
+        {error ? <span className="text-danger text-[12.5px]">{error}</span> : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="hair-b px-5 py-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Label>YouTube</Label>
+        <span className="text-muted-foreground text-[12.5px]">
+          {connection.googleChannelTitle} · {relativeTime(connection.lastSyncedAt)}
+        </span>
+        <button
+          type="button"
+          onClick={() => sync.mutate({ channelId: channel.id })}
+          disabled={sync.isPending}
+          className={textBtn}
+        >
+          {sync.isPending ? "Syncing…" : "Sync now"}
+        </button>
+        {confirming ? (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                disconnect.mutate(channel.id);
+                setConfirming(false);
+              }}
+              className="text-danger transition-editorial text-[12px] tracking-[0.14em] uppercase"
+            >
+              Confirm disconnect
+            </button>
+            <button type="button" onClick={() => setConfirming(false)} className={textBtn}>
+              Keep
+            </button>
+          </>
+        ) : (
+          <button type="button" onClick={() => setConfirming(true)} className={textBtn}>
+            Disconnect
+          </button>
+        )}
+      </div>
+      {connection.syncError || syncMessage ? (
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <span className="text-danger text-[12.5px]">{connection.syncError ?? syncMessage}</span>
+          <button type="button" onClick={() => void connect(channel.id)} className={textBtn}>
+            Reconnect
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => void }) {
   const { data } = useWorkspace();
   const recent = data.clips.filter((c) => c.channelId === channel.id);
   const queue = data.topics.filter((t) => t.channelId === channel.id && t.column !== "posted");
   const subsSeries = channel.subsHistory.map((v, i) => ({ i, subs: v }));
+  const retentionSeries = channel.avgViewPctHistory.map((v, i) => ({ i, pct: v }));
+  const viewsSeries = channel.history.map((v, i) => ({ i, subs: v }));
+
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onClick={onClose}>
@@ -48,7 +160,10 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
           </button>
         </div>
 
+        <ConnectionBlock channel={channel} />
+
         <div className="grid grid-cols-3 gap-px bg-[var(--border)]">
+
           {[
             { l: "Subscribers", v: compact(channel.subscribers) },
             { l: "Views 30d", v: compact(channel.views30d) },
@@ -104,7 +219,87 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
           </div>
 
           <div className="mt-10">
+            <SectionTitle aside="30 days">Views per day</SectionTitle>
+            <div className="h-[160px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={viewsSeries} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                  <defs>
+                    <linearGradient id={`gv-${channel.id}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={channel.color} stopOpacity={0.22} />
+                      <stop offset="100%" stopColor={channel.color} stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <XAxis dataKey="i" hide />
+                  <YAxis
+                    tickFormatter={(v: number) => compact(v)}
+                    tick={{ fill: "#8A8780", fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={44}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      background: "#17171A",
+                      border: "1px solid rgba(255,255,255,0.07)",
+                      borderRadius: 2,
+                      fontSize: 12,
+                      color: "#EDEAE4",
+                    }}
+                    labelFormatter={() => ""}
+                    formatter={(v: number) => [full(v), "Views"]}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="subs"
+                    stroke={channel.color}
+                    strokeWidth={1.5}
+                    fill={`url(#gv-${channel.id})`}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="mt-10">
+            <SectionTitle aside="30 days">Avg. view %</SectionTitle>
+            <div className="h-[110px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={retentionSeries} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                  <XAxis dataKey="i" hide />
+                  <YAxis
+                    domain={[0, 100]}
+                    tickFormatter={(v: number) => `${Math.round(v)}%`}
+                    tick={{ fill: "#8A8780", fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={44}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      background: "#17171A",
+                      border: "1px solid rgba(255,255,255,0.07)",
+                      borderRadius: 2,
+                      fontSize: 12,
+                      color: "#EDEAE4",
+                    }}
+                    labelFormatter={() => ""}
+                    formatter={(v: number) => [`${v.toFixed(1)}%`, "Avg. view %"]}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="pct"
+                    stroke="#8A8780"
+                    strokeWidth={1.5}
+                    fillOpacity={0}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="mt-10">
             <SectionTitle aside={`${recent.length} clips`}>Recent clips</SectionTitle>
+
             <ul>
               {recent.map((c) => (
                 <li
@@ -298,8 +493,43 @@ function AddChannelForm({ onClose }: { onClose: () => void }) {
   );
 }
 
+function RowStatus({ channel }: { channel: Channel }) {
+  const connection = useConnectionFor(channel.id);
+  const { connect, error, isPending } = useConnectFlow();
+
+  if (connection?.isConnected) {
+    return (
+      <span className="text-muted-foreground block truncate text-[12.5px]">
+        Connected · {connection.googleChannelTitle}
+      </span>
+    );
+  }
+
+  return (
+    <span className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          void connect(channel.id);
+        }}
+        disabled={isPending}
+        className={textBtn}
+      >
+        {isPending ? "Opening…" : "Connect"}
+      </button>
+      {error ? <span className="text-danger text-[12px]">{error}</span> : null}
+    </span>
+  );
+}
+
 export function ChannelsPage() {
   const { activeChannels, channels } = useScope();
+  const search = useSearch({ strict: false }) as {
+    yt?: string;
+    channel?: string;
+    reason?: string;
+  };
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const open = channels.find((c) => c.id === openId) ?? null;
@@ -320,17 +550,38 @@ export function ChannelsPage() {
         }
       />
 
+      {search.yt === "connected" ? (
+        <p className="text-muted-foreground mb-4 text-[12.5px]">
+          Connected to {search.channel ?? "your YouTube channel"} — open the channel and hit Sync
+          now.
+        </p>
+      ) : null}
+      {search.yt === "error" ? (
+        <p className="text-danger mb-4 text-[12.5px]">
+          {search.reason ?? "Could not complete the connection."}
+        </p>
+      ) : null}
+
       <div className="hair overflow-x-auto">
-        <table className="w-full min-w-[860px] border-collapse text-left">
+        <table className="w-full min-w-[980px] border-collapse text-left">
           <thead>
             <tr className="hair-b bg-surface">
-              {["Channel", "Niche", "Subscribers", "Views 30d", "This week", "30 days"].map((h) => (
+              {[
+                "Channel",
+                "Niche",
+                "YouTube",
+                "Subscribers",
+                "Views 30d",
+                "This week",
+                "30 days",
+              ].map((h) => (
                 <th key={h} className="label-xs px-4 py-3 font-medium">
                   {h}
                 </th>
               ))}
             </tr>
           </thead>
+
           <tbody>
             {activeChannels.map((c) => (
               <tr
@@ -367,6 +618,10 @@ export function ChannelsPage() {
                 <td className="px-4 py-3.5">
                   <Chip>{c.niche}</Chip>
                 </td>
+                <td className="max-w-[180px] px-4 py-3.5">
+                  <RowStatus channel={c} />
+                </td>
+
                 <td className="num px-4 py-3.5 text-[17px]">{compact(c.subscribers)}</td>
                 <td className="num px-4 py-3.5 text-[17px]">{compact(c.views30d)}</td>
                 <td className="px-4 py-3.5">
