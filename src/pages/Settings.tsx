@@ -27,7 +27,7 @@ const inputCls =
   "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50";
 
 export function SettingsPage() {
-  const [model, setModel] = useState<AiModel>("gpt-4o-mini");
+  const [model, setModel] = useState<AiModel>("gemini-2.5-flash");
   const seed = useSeedDemoData();
 
   useEffect(() => setModel(readModelPreference()), []);
