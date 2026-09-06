@@ -1,7 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { channels } from "@/data/mock";
 import { useScope } from "@/components/channel-scope";
 import { ChannelDot, Label } from "@/components/ui-kit";
 import { compact } from "@/lib/format";
@@ -17,7 +16,7 @@ const NAV = [
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { scope, setScope } = useScope();
+  const { scope, setScope, channels } = useScope();
 
   return (
     <aside className="bg-surface fixed top-0 bottom-0 left-0 hidden w-[220px] flex-col border-r border-[var(--border)] lg:flex">
