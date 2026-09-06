@@ -76,6 +76,17 @@ export function parseDuration(value: string): number {
  * A channel's niche can be a long, punctuation-heavy description. YouTube's
  * search returns nothing for those, so reduce it to a few short OR'd phrases.
  */
+/**
+ * Generic "viral"/"funny" searches surface a lot of non-English uploads.
+ * Keep titles that are mostly Latin script so the list matches the channel.
+ */
+export function isLatinTitle(title: string): boolean {
+  const letters = title.match(/\p{L}/gu) ?? [];
+  if (letters.length === 0) return true;
+  const latin = title.match(/\p{Script=Latin}/gu) ?? [];
+  return latin.length / letters.length >= 0.7;
+}
+
 export function searchQueryFromNiche(niche: string): string {
   const parts = niche
     .split(/[·|,;\/\n]+/)
@@ -142,7 +153,7 @@ export const fetchTrending = createServerFn({ method: "POST" })
 
     const searchUrl =
       `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=viewCount` +
-      `&maxResults=${MAX_RESULTS}&regionCode=${encodeURIComponent(region)}` +
+      `&maxResults=${MAX_RESULTS}&regionCode=${encodeURIComponent(region)}&relevanceLanguage=en` +
       `&publishedAfter=${encodeURIComponent(publishedAfter)}&q=${encodeURIComponent(query)}` +
       `&key=${encodeURIComponent(apiKey)}`;
 
@@ -191,6 +202,7 @@ export const fetchTrending = createServerFn({ method: "POST" })
           durationSeconds: parseDuration(item.contentDetails?.duration ?? ""),
           fetchedAt,
         }))
+        .filter((video) => isLatinTitle(video.title))
         .sort((a, b) => b.views - a.views);
     } catch (err) {
       console.error("YouTube videos request failed to send");
