@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Label } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
+import { normalizeUsername, usernameToEmail } from "@/lib/username";
 
 type Search = { redirect?: string | undefined };
 
@@ -38,8 +39,7 @@ function LoginPage() {
   const { redirect } = Route.useSearch();
   const target = safePath(redirect);
 
-  const [mode, setMode] = useState<"signin" | "forgot">("signin");
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -65,18 +65,21 @@ function LoginPage() {
     e.preventDefault();
     setError(null);
     setNotice(null);
+    const handle = normalizeUsername(username);
+    if (!handle) {
+      setError("Enter your username.");
+      return;
+    }
     setBusy(true);
     const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
+      email: usernameToEmail(handle),
       password,
     });
     setBusy(false);
     if (signInError) {
       const message = signInError.message.toLowerCase();
       if (message.includes("invalid login")) {
-        setError("That email and password combination doesn't match an account.");
-      } else if (message.includes("email not confirmed")) {
-        setError("This account hasn't been confirmed yet. Check the invite email first.");
+        setError("That username and password combination doesn't match an account.");
       } else if (message.includes("rate limit") || message.includes("too many")) {
         setError("Too many attempts. Wait a minute and try again.");
       } else {
@@ -86,22 +89,6 @@ function LoginPage() {
     }
     await router.invalidate();
     void navigate({ to: target, replace: true });
-  }
-
-  async function handleForgot(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setNotice(null);
-    setBusy(true);
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-    setBusy(false);
-    if (resetError) {
-      setError(resetError.message);
-      return;
-    }
-    setNotice("If that address has an account, a reset link is on its way.");
   }
 
   if (checking) {
@@ -132,7 +119,7 @@ function LoginPage() {
         <div className="grid gap-10 lg:grid-cols-[1fr_360px] lg:gap-16">
           <div className="hidden lg:block">
             <h1 className="display text-[52px] leading-[0.95] font-semibold tracking-[-0.03em]">
-              {mode === "signin" ? "Sign in" : "Reset access"}
+              Sign in
             </h1>
             <p className="text-muted-foreground mt-5 max-w-[38ch] text-[14px] leading-relaxed">
               Access is invite-only. Accounts are created by the workspace owner — there is no
@@ -142,27 +129,28 @@ function LoginPage() {
 
           <div className="hair bg-surface p-6">
             <h2 className="display text-[22px] font-semibold tracking-[-0.02em] lg:hidden">
-              {mode === "signin" ? "Sign in" : "Reset access"}
+              Sign in
             </h2>
 
             <form
-              onSubmit={mode === "signin" ? handleSignIn : handleForgot}
+              onSubmit={handleSignIn}
               className="mt-5 flex flex-col gap-4 lg:mt-0"
             >
               <div className="flex flex-col gap-2">
-                <Label>Email</Label>
+                <Label>Username</Label>
                 <input
-                  type="email"
+                  type="text"
                   required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                   className="hair bg-raised text-foreground focus:border-lime w-full rounded-[2px] px-3 py-2 text-[14px] outline-none"
                 />
               </div>
 
-              {mode === "signin" ? (
-                <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2">
                   <Label>Password</Label>
                   <input
                     type="password"
@@ -172,8 +160,7 @@ function LoginPage() {
                     onChange={(e) => setPassword(e.target.value)}
                     className="hair bg-raised text-foreground focus:border-lime w-full rounded-[2px] px-3 py-2 text-[14px] outline-none"
                   />
-                </div>
-              ) : null}
+              </div>
 
               {error ? (
                 <p className="text-danger text-[12.5px] leading-snug" role="alert">
@@ -192,26 +179,13 @@ function LoginPage() {
                   busy ? "opacity-60" : "hover:opacity-85",
                 )}
               >
-                {busy
-                  ? mode === "signin"
-                    ? "Signing in…"
-                    : "Sending…"
-                  : mode === "signin"
-                    ? "Log in"
-                    : "Send reset link"}
+                {busy ? "Signing in…" : "Log in"}
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setMode(mode === "signin" ? "forgot" : "signin");
-                  setError(null);
-                  setNotice(null);
-                }}
-                className="text-muted-foreground hover:text-foreground transition-editorial self-start text-[12px]"
-              >
-                {mode === "signin" ? "Forgot your password?" : "Back to sign in"}
-              </button>
+              <p className="text-muted-foreground text-[12px] leading-snug">
+                Forgot your password? Ask the workspace owner to reset it — accounts here have no
+                email address attached.
+              </p>
             </form>
           </div>
         </div>

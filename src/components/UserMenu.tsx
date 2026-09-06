@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { Label } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
+import { emailToUsername } from "@/lib/username";
 
 export function UserMenu({ className }: { className?: string }) {
   const { session, loading } = useSession();
@@ -23,8 +24,11 @@ export function UserMenu({ className }: { className?: string }) {
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <Label>Signed in</Label>
-      <div className="text-foreground truncate text-[12.5px]" title={session?.user.email ?? ""}>
-        {loading ? "…" : (session?.user.email ?? "Unknown account")}
+      <div
+        className="text-foreground truncate text-[12.5px]"
+        title={emailToUsername(session?.user.email)}
+      >
+        {loading ? "…" : (emailToUsername(session?.user.email) || "Unknown account")}
       </div>
       <button
         type="button"
