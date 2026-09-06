@@ -21,7 +21,9 @@ import {
   useConnectionFor,
   useDisconnectYoutube,
   useStartYoutubeConnect,
+  useSyncAllChannels,
   useSyncChannel,
+  useYoutubeConnections,
   youtubeConnectionsKey,
 } from "@/hooks/use-youtube";
 import { cn } from "@/lib/utils";
@@ -699,8 +701,7 @@ export function ChannelsPage() {
 
       {search.yt === "connected" ? (
         <p className="text-muted-foreground mb-4 text-[12.5px]">
-          Connected to {search.channel ?? "your YouTube channel"} — open the channel and hit Sync
-          now.
+          Connected to {search.channel ?? "your YouTube channel"} — stats are being pulled in.
         </p>
       ) : null}
       {search.yt === "error" ? (
