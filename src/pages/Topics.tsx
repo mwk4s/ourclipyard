@@ -17,6 +17,7 @@ import { useMoveTopic, useWorkspace } from "@/hooks/use-workspace";
 import { shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { GenerateTopicsDialog } from "@/components/GenerateTopicsDialog";
+import { FindClipsDialog } from "@/components/FindClipsDialog";
 
 function TopicCard({
   topic,
@@ -45,6 +46,11 @@ function TopicCard({
       </div>
       <h3 className="text-[13.5px] leading-snug font-medium">{topic.title}</h3>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        {topic.startTime && topic.endTime ? (
+          <span className="hair num text-foreground rounded-[2px] px-1.5 py-0.5 text-[11px] leading-4">
+            {topic.startTime}–{topic.endTime}
+          </span>
+        ) : null}
         {topic.searchTerm ? <Chip>{topic.searchTerm}</Chip> : null}
         <Chip>{shortDate(topic.targetDate)}</Chip>
         <Score value={topic.hookScore} />
@@ -262,6 +268,7 @@ export function TopicsPage() {
       </section>
 
       <GenerateTopicsDialog open={open} onOpenChange={setOpen} />
+      <FindClipsDialog open={finderOpen} onOpenChange={setFinderOpen} />
     </div>
   );
 }
