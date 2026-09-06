@@ -253,7 +253,7 @@ async function getReport(
   const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
   if (!res.ok) {
     const body = await res.text();
-    console.error(`[youtube] analytics report failed [${res.status}]`);
+    console.error(`[youtube] analytics report failed [${res.status}] ${body.slice(0, 400)}`);
     return { ok: false, status: res.status, error: mapGoogleFailure(res.status, body) };
   }
   const payload = (await res.json()) as ReportResponse;
