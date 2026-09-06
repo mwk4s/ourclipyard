@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { TopicsPage } from "@/pages/Topics";
 
-export const Route = createFileRoute("/topics")({
+export const Route = createFileRoute("/_authenticated/topics")({
   head: () => ({
     meta: [
       { title: "Topics — Clipyard" },
