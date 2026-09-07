@@ -104,7 +104,9 @@ export const startYoutubeOAuth = createServerFn({ method: "POST" })
       response_type: "code",
       scope: OAUTH_SCOPES,
       access_type: "offline",
-      prompt: "consent",
+      // Both values: always show the account chooser, and still guarantee a
+      // refresh token on a repeat authorization.
+      prompt: "select_account consent",
       include_granted_scopes: "true",
       state,
     });

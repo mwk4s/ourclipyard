@@ -89,9 +89,14 @@ export const Route = createFileRoute("/api/public/youtube/callback")({
           .maybeSingle();
 
         if (takenBy) {
+          const { data: owner } = await supabaseAdmin
+            .from("channels")
+            .select("handle")
+            .eq("id", takenBy.channel_id)
+            .maybeSingle();
           return backTo(origin, {
             yt: "error",
-            reason: `${own.title} is already connected to another channel`,
+            reason: `That YouTube channel is already connected to ${owner?.handle ?? "another channel"}`,
           });
         }
 
