@@ -727,7 +727,7 @@ export function ChannelsPage() {
     <div>
       <PageHeader
         title="Channels"
-        meta={`${activeChannels.length} channels · ${connectedCount} connected`}
+        meta={`${channels.length} channels · ${connectedCount} connected`}
         actions={
           <div className="flex items-center gap-2">
             <button
@@ -792,7 +792,7 @@ export function ChannelsPage() {
           </thead>
 
           <tbody>
-            {activeChannels.map((c) => (
+            {channels.map((c) => (
               <tr
                 key={c.id}
                 onClick={() => setOpenId(c.id)}
