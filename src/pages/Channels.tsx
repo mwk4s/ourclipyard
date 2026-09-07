@@ -28,6 +28,7 @@ import {
 } from "@/hooks/use-youtube";
 import { cn } from "@/lib/utils";
 import { PostingHeatmap } from "@/components/PostingHeatmap";
+import { looksLikeSameChannel } from "@/lib/connection-match";
 import { ACCURACY_MIN_TOPICS, predictionAccuracy } from "@/lib/analytics-derive";
 
 const COLOR_CHOICES = ["#D6FF3F", "#62B6FF", "#FF8A5B", "#A78BFA", "#4ADE80", "#F472B6"];
@@ -586,12 +587,13 @@ function RowStatus({ channel }: { channel: Channel }) {
   const sync = useSyncChannel();
 
   if (connection?.isConnected) {
+    const mismatch = !looksLikeSameChannel(channel.handle, connection.googleChannelTitle);
     return (
       <span className="block">
         <span className="text-muted-foreground block truncate text-[12.5px]">
           Connected · {connection.googleChannelTitle}
         </span>
-        <span className="mt-1 flex items-center gap-2">
+        <span className="mt-1 flex flex-wrap items-center gap-2">
           <span className="text-muted-foreground text-[11.5px]">
             {relativeTime(connection.lastSyncedAt)}
           </span>
@@ -606,7 +608,28 @@ function RowStatus({ channel }: { channel: Channel }) {
           >
             {sync.isPending ? "Refreshing…" : "Refresh"}
           </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              void connect(channel.id);
+            }}
+            disabled={isPending}
+            className={textBtn}
+          >
+            {isPending ? "Opening…" : "Reconnect"}
+          </button>
         </span>
+        {mismatch ? (
+          <span className="text-muted-foreground mt-1 block text-[11.5px]">
+            Connected as {connection.googleChannelTitle} — is that the right channel?
+          </span>
+        ) : null}
+        {fallbackUrl ? (
+          <span className="mt-1 block" onClick={(e) => e.stopPropagation()}>
+            <ConnectFallback url={fallbackUrl} />
+          </span>
+        ) : null}
       </span>
     );
   }

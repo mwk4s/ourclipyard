@@ -79,8 +79,8 @@ export function SettingsPage() {
             return (
               <Row
                 key={c.channelId}
-                title={channel?.handle ?? c.googleChannelTitle}
-                hint={`${c.googleChannelTitle} · ${relativeTime(c.lastSyncedAt)}`}
+                title={`${channel?.handle ?? "Channel"} → ${c.googleChannelTitle}`}
+                hint={relativeTime(c.lastSyncedAt)}
               >
                 <div className="flex flex-wrap items-center gap-3">
                   <button
