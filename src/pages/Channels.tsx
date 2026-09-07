@@ -176,6 +176,14 @@ function ConnectionBlock({ channel }: { channel: Channel }) {
         >
           {sync.isPending ? "Syncing…" : "Sync now"}
         </button>
+        <button
+          type="button"
+          onClick={() => void connect(channel.id)}
+          disabled={isPending}
+          className={textBtn}
+        >
+          {isPending ? "Opening…" : "Reconnect"}
+        </button>
         {confirming ? (
           <>
             <button
@@ -198,6 +206,12 @@ function ConnectionBlock({ channel }: { channel: Channel }) {
           </button>
         )}
       </div>
+      {!looksLikeSameChannel(channel.handle, connection.googleChannelTitle) ? (
+        <p className="text-muted-foreground mt-2 text-[12.5px]">
+          Connected as {connection.googleChannelTitle} — is that the right channel?
+        </p>
+      ) : null}
+      <ConnectFallback url={fallbackUrl} />
       {connection.syncError || syncMessage ? (
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <span className="text-danger text-[12.5px]">{connection.syncError ?? syncMessage}</span>
