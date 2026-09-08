@@ -112,7 +112,7 @@ export const startYoutubeOAuth = createServerFn({ method: "POST" })
     }
 
     const state = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
-    const redirectUri = `${originFromRequest()}${CALLBACK_PATH}`;
+        const redirectUri = `${oauthOrigin()}${CALLBACK_PATH}`;
 
     const { error } = await supabaseAdmin.from("youtube_oauth_states").insert({
       state,
