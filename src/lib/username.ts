@@ -1,4 +1,4 @@
-export const USERNAME_DOMAIN = "clipyard.com";
+export const USERNAME_DOMAIN = "ourclipyard.space";
 
 /** Normalizes a typed username: lowercase, trimmed, email-safe characters only. */
 export function normalizeUsername(value: string): string {

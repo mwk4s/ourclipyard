@@ -32,7 +32,7 @@ export type SyncResult =
  * deployment sets OAUTH_REDIRECT_ORIGIN to its own public origin, and that
  * exact origin + CALLBACK_PATH is registered in Google Cloud.
  */
-const FALLBACK_ORIGIN = "https://project--b5348f79-ec8c-4f84-bef8-5e84cc26469a-dev.lovable.app";
+const FALLBACK_ORIGIN = "https://ourclipyard.space";
 
 /** Returns the bare origin of a URL, or null when it is unusable. */
 function normalizeOrigin(value: string): string | null {
@@ -56,7 +56,6 @@ function oauthOrigin(): string {
     return FALLBACK_ORIGIN;
   }
   return normalized;
-}
 }
 
 
@@ -112,7 +111,7 @@ export const startYoutubeOAuth = createServerFn({ method: "POST" })
     }
 
     const state = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
-        const redirectUri = `${oauthOrigin()}${CALLBACK_PATH}`;
+    const redirectUri = `${oauthOrigin()}${CALLBACK_PATH}`;
 
     const { error } = await supabaseAdmin.from("youtube_oauth_states").insert({
       state,
