@@ -2,8 +2,7 @@
  * Derived numbers computed from already-synced analytics. Pure functions, no
  * network access — every one of them refuses to guess below its data threshold.
  */
-import type { Channel, Clip, Topic } from "@/lib/db";
-import { overlapRatio } from "@/lib/text-match";
+import type { Clip, Topic } from "@/lib/db";
 
 export const HEATMAP_MIN_CLIPS = 15;
 export const ACCURACY_MIN_TOPICS = 10;
@@ -100,48 +99,6 @@ export function predictionAccuracy(topics: Topic[]): Accuracy {
     scored: scored.length,
     meanAbsError: scored.length > 0 ? Math.round(total / scored.length) : 0,
   };
-}
-
-export interface RepurposeCandidate {
-  clip: Clip;
-  fromChannel: Channel;
-  toChannel: Channel;
-}
-
-/**
- * A clip in the top 10% of its channel whose niche plausibly overlaps another
- * channel's niche. Returns null when no honest candidate exists.
- */
-export function repurposeCandidate(
-  channels: Channel[],
-  clips: Clip[],
-  topics: Topic[],
-): RepurposeCandidate | null {
-  if (channels.length < 2) return null;
-
-  for (const from of channels) {
-    const own = clips.filter((c) => c.channelId === from.id && c.views > 0);
-    if (own.length < 10) continue;
-    const sorted = [...own].sort((a, b) => b.views - a.views);
-    const cutoff = Math.max(1, Math.ceil(sorted.length * 0.1));
-    const winners = sorted.slice(0, cutoff);
-
-    for (const to of channels) {
-      if (to.id === from.id) continue;
-      const nicheOverlap = overlapRatio(
-        `${from.niche} ${from.audience}`,
-        `${to.niche} ${to.audience}`,
-      );
-      if (nicheOverlap < 0.25) continue;
-
-      const existing = topics.filter((t) => t.channelId === to.id).map((t) => t.title);
-      const clip = winners.find((candidate) => {
-        return !existing.some((title) => overlapRatio(candidate.title, title) >= 0.6);
-      });
-      if (clip) return { clip, fromChannel: from, toChannel: to };
-    }
-  }
-  return null;
 }
 
 /** Next date matching the channel's strongest weekday, starting from `from`. */

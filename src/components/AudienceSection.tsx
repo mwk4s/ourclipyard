@@ -39,7 +39,7 @@ export function AudienceSection({ channels }: { channels: Channel[] }) {
   return (
     <section>
       <SectionTitle aside="YouTube subscribers + TikTok followers">Audience</SectionTitle>
-      <div className="hair bg-surface p-4 sm:p-6">
+      <div className="card p-4 sm:p-6">
         <div className="mb-5 flex flex-wrap items-end gap-x-10 gap-y-3">
           <div>
             <Label>Total audience</Label>
@@ -60,31 +60,31 @@ export function AudienceSection({ channels }: { channels: Channel[] }) {
               <XAxis dataKey="date" hide />
               <YAxis
                 tickFormatter={(v: number) => compact(v)}
-                tick={{ fill: "#8A8780", fontSize: 11 }}
+                tick={{ fill: "#8B93A5", fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
                 width={44}
                 domain={["dataMin", "dataMax"]}
               />
               <Tooltip content={<AudienceTooltip />} cursor={{ stroke: "rgba(255,255,255,0.14)" }} />
-              <Line type="linear" dataKey="youtube" stroke="#EDEAE4" strokeOpacity={0.45} strokeWidth={1} dot={false} />
+              <Line type="linear" dataKey="youtube" stroke="#E8EBF2" strokeOpacity={0.45} strokeWidth={1} dot={false} />
               {hasTikTok ? (
                 <Line
                   type="linear"
                   dataKey="tiktok"
-                  stroke="#EDEAE4"
+                  stroke="#E8EBF2"
                   strokeOpacity={0.45}
                   strokeWidth={1}
                   strokeDasharray="3 3"
                   dot={false}
                 />
               ) : null}
-              <Line type="linear" dataKey="total" stroke="#D6FF3F" strokeWidth={1.5} dot={false} />
+              <Line type="linear" dataKey="total" stroke="#5B8DEF" strokeWidth={1.5} dot={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>
         <p className="text-muted-foreground mt-3 text-[11.5px]">
-          Solid off-white: YouTube · dashed: TikTok · lime: total
+          Solid grey: YouTube · dashed: TikTok · blue: total
           {hasTikTok ? "" : " — add a TikTok account under Channels to include it"}
         </p>
       </div>

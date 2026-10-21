@@ -49,7 +49,7 @@ function ResetPasswordPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center px-5">
-      <div className="hair bg-surface w-full max-w-[380px] p-6">
+      <div className="card w-full max-w-[380px] p-6">
         <div className="display text-[15px] font-semibold tracking-[0.22em]">CLIPYARD</div>
         <h1 className="display mt-4 text-[24px] font-semibold tracking-[-0.02em]">New password</h1>
 
@@ -67,7 +67,7 @@ function ResetPasswordPage() {
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="hair bg-raised text-foreground focus:border-lime w-full rounded-[2px] px-3 py-2 text-[14px] outline-none"
+                className="hair bg-raised text-foreground focus:border-lime w-full rounded-lg px-3 py-2 text-[14px] outline-none"
               />
             </div>
             <div className="flex flex-col gap-2">
@@ -78,7 +78,7 @@ function ResetPasswordPage() {
                 autoComplete="new-password"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
-                className="hair bg-raised text-foreground focus:border-lime w-full rounded-[2px] px-3 py-2 text-[14px] outline-none"
+                className="hair bg-raised text-foreground focus:border-lime w-full rounded-lg px-3 py-2 text-[14px] outline-none"
               />
             </div>
             {error ? (
@@ -89,7 +89,7 @@ function ResetPasswordPage() {
             <button
               type="submit"
               disabled={busy}
-              className="bg-lime text-background transition-editorial w-full rounded-[2px] px-4 py-2.5 text-[13px] font-medium hover:opacity-85 disabled:opacity-60"
+              className="bg-lime text-white rounded-lg transition-editorial w-full rounded-lg px-4 py-2.5 text-[13px] font-medium hover:opacity-85 disabled:opacity-60"
             >
               {busy ? "Saving…" : "Save password"}
             </button>

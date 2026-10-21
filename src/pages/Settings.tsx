@@ -37,7 +37,7 @@ function Row({
 }
 
 const inputCls =
-  "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50";
+  "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-lg px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50";
 
 function Status({ ok, okText = "Connected", offText = "Not set up" }: { ok: boolean | undefined; okText?: string; offText?: string }) {
   if (ok === undefined) return <span className="text-muted-foreground text-[12.5px]">Checking…</span>;
@@ -84,7 +84,7 @@ export function SettingsPage() {
       <section className="mb-12">
         <SectionTitle>Account</SectionTitle>
         <Row title="Username" hint="What you type on the sign-in page.">
-          <div className="hair bg-raised rounded-[2px] px-2.5 py-2 text-[13px]">{username || "…"}</div>
+          <div className="hair bg-raised rounded-lg px-2.5 py-2 text-[13px]">{username || "…"}</div>
         </Row>
         <Row title="Role">
           <div className="text-[13px] capitalize">{me?.role ?? "member"}</div>
@@ -140,7 +140,7 @@ export function SettingsPage() {
                     type="button"
                     onClick={() => disconnect.mutate(c.channelId)}
                     disabled={disconnect.isPending}
-                    className="text-muted-foreground hover:text-foreground transition-editorial text-[12px] tracking-[0.14em] uppercase disabled:opacity-50"
+                    className="text-muted-foreground hover:text-foreground transition-editorial text-[12px] disabled:opacity-50"
                   >
                     Disconnect
                   </button>
@@ -167,13 +167,13 @@ export function SettingsPage() {
         </Row>
         <Row
           title="YouTube API key"
-          hint="Trending videos and competitor watch. Vercel: YOUTUBE_API_KEY"
+          hint="One-click Refresh on the YouTube dashboard. Vercel: YOUTUBE_API_KEY"
         >
           <Status ok={status?.youtubeApiKey} />
         </Row>
         <Row
           title="TikTok auto-sync"
-          hint="Needs an approved TikTok developer app. Vercel: TIKTOK_CLIENT_KEY and _SECRET"
+          hint="A TikTok developer app in Sandbox mode (setup steps on the TikTok page). Vercel: TIKTOK_CLIENT_KEY and _SECRET"
         >
           <Status ok={status?.tiktok} offText="Manual tracking only" />
         </Row>
@@ -188,7 +188,7 @@ export function SettingsPage() {
                 type="button"
                 onClick={() => testAlert.mutate()}
                 disabled={testAlert.isPending}
-                className="text-muted-foreground hover:text-foreground transition-editorial text-[12px] tracking-[0.14em] uppercase disabled:opacity-50"
+                className="text-muted-foreground hover:text-foreground transition-editorial text-[12px] disabled:opacity-50"
               >
                 {testAlert.isPending ? "Sending…" : "Send test alert"}
               </button>
@@ -280,7 +280,7 @@ export function SettingsPage() {
               {seed.isPending ? "Loading…" : "Load demo data"}
             </button>
             {seed.isSuccess ? (
-              <span className="text-muted-foreground text-[12px] tracking-[0.14em] uppercase">Loaded</span>
+              <span className="text-muted-foreground text-[12px]">Loaded</span>
             ) : null}
             {seed.isError ? <span className="text-danger text-[12.5px]">Could not load demo data.</span> : null}
           </div>

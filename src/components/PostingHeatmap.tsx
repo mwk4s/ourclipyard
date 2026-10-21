@@ -73,7 +73,7 @@ export function PostingHeatmap({ clips }: { clips: Clip[] }) {
                           ? `${day} ${bucket.label} — ${cell.clips} clip${cell.clips === 1 ? "" : "s"}, ${Math.round(cell.avgViews).toLocaleString()} avg views`
                           : `${day} ${bucket.label} — no clips`
                       }
-                      className="hair h-[22px] rounded-[2px]"
+                      className="hair h-[22px] rounded-lg"
                       style={
                         opacity > 0
                           ? { backgroundColor: "var(--lime)", opacity }

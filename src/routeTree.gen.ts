@@ -21,9 +21,10 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedIdeaRouteImport } from './routes/_authenticated/idea'
 import { Route as AuthenticatedInsightsRouteImport } from './routes/_authenticated/insights'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedTiktokRouteImport } from './routes/_authenticated/tiktok'
 import { Route as AuthenticatedTopicsRouteImport } from './routes/_authenticated/topics'
+import { Route as AuthenticatedYoutubeRouteImport } from './routes/_authenticated/youtube'
 import { Route as ApiPublicAlertsDailyRouteImport } from './routes/api/public/alerts/daily'
-import { Route as ApiPublicCompetitorsSyncAllRouteImport } from './routes/api/public/competitors/sync-all'
 import { Route as ApiPublicInsightsWeeklyRouteImport } from './routes/api/public/insights/weekly'
 import { Route as ApiPublicTiktokCallbackRouteImport } from './routes/api/public/tiktok/callback'
 import { Route as ApiPublicTiktokSyncAllRouteImport } from './routes/api/public/tiktok/sync-all'
@@ -90,9 +91,19 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTiktokRoute = AuthenticatedTiktokRouteImport.update({
+  id: '/tiktok',
+  path: '/tiktok',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedTopicsRoute = AuthenticatedTopicsRouteImport.update({
   id: '/topics',
   path: '/topics',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedYoutubeRoute = AuthenticatedYoutubeRouteImport.update({
+  id: '/youtube',
+  path: '/youtube',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const ApiPublicAlertsDailyRoute = ApiPublicAlertsDailyRouteImport.update({
@@ -100,12 +111,6 @@ const ApiPublicAlertsDailyRoute = ApiPublicAlertsDailyRouteImport.update({
   path: '/api/public/alerts/daily',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicCompetitorsSyncAllRoute =
-  ApiPublicCompetitorsSyncAllRouteImport.update({
-    id: '/api/public/competitors/sync-all',
-    path: '/api/public/competitors/sync-all',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicInsightsWeeklyRoute = ApiPublicInsightsWeeklyRouteImport.update({
   id: '/api/public/insights/weekly',
   path: '/api/public/insights/weekly',
@@ -150,9 +155,10 @@ export interface FileRoutesByFullPath {
   '/idea': typeof AuthenticatedIdeaRoute
   '/insights': typeof AuthenticatedInsightsRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/tiktok': typeof AuthenticatedTiktokRoute
   '/topics': typeof AuthenticatedTopicsRoute
+  '/youtube': typeof AuthenticatedYoutubeRoute
   '/api/public/alerts/daily': typeof ApiPublicAlertsDailyRoute
-  '/api/public/competitors/sync-all': typeof ApiPublicCompetitorsSyncAllRoute
   '/api/public/insights/weekly': typeof ApiPublicInsightsWeeklyRoute
   '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
   '/api/public/tiktok/sync-all': typeof ApiPublicTiktokSyncAllRoute
@@ -172,9 +178,10 @@ export interface FileRoutesByTo {
   '/idea': typeof AuthenticatedIdeaRoute
   '/insights': typeof AuthenticatedInsightsRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/tiktok': typeof AuthenticatedTiktokRoute
   '/topics': typeof AuthenticatedTopicsRoute
+  '/youtube': typeof AuthenticatedYoutubeRoute
   '/api/public/alerts/daily': typeof ApiPublicAlertsDailyRoute
-  '/api/public/competitors/sync-all': typeof ApiPublicCompetitorsSyncAllRoute
   '/api/public/insights/weekly': typeof ApiPublicInsightsWeeklyRoute
   '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
   '/api/public/tiktok/sync-all': typeof ApiPublicTiktokSyncAllRoute
@@ -196,9 +203,10 @@ export interface FileRoutesById {
   '/_authenticated/idea': typeof AuthenticatedIdeaRoute
   '/_authenticated/insights': typeof AuthenticatedInsightsRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/tiktok': typeof AuthenticatedTiktokRoute
   '/_authenticated/topics': typeof AuthenticatedTopicsRoute
+  '/_authenticated/youtube': typeof AuthenticatedYoutubeRoute
   '/api/public/alerts/daily': typeof ApiPublicAlertsDailyRoute
-  '/api/public/competitors/sync-all': typeof ApiPublicCompetitorsSyncAllRoute
   '/api/public/insights/weekly': typeof ApiPublicInsightsWeeklyRoute
   '/api/public/tiktok/callback': typeof ApiPublicTiktokCallbackRoute
   '/api/public/tiktok/sync-all': typeof ApiPublicTiktokSyncAllRoute
@@ -220,9 +228,10 @@ export interface FileRouteTypes {
     | '/idea'
     | '/insights'
     | '/settings'
+    | '/tiktok'
     | '/topics'
+    | '/youtube'
     | '/api/public/alerts/daily'
-    | '/api/public/competitors/sync-all'
     | '/api/public/insights/weekly'
     | '/api/public/tiktok/callback'
     | '/api/public/tiktok/sync-all'
@@ -242,9 +251,10 @@ export interface FileRouteTypes {
     | '/idea'
     | '/insights'
     | '/settings'
+    | '/tiktok'
     | '/topics'
+    | '/youtube'
     | '/api/public/alerts/daily'
-    | '/api/public/competitors/sync-all'
     | '/api/public/insights/weekly'
     | '/api/public/tiktok/callback'
     | '/api/public/tiktok/sync-all'
@@ -265,9 +275,10 @@ export interface FileRouteTypes {
     | '/_authenticated/idea'
     | '/_authenticated/insights'
     | '/_authenticated/settings'
+    | '/_authenticated/tiktok'
     | '/_authenticated/topics'
+    | '/_authenticated/youtube'
     | '/api/public/alerts/daily'
-    | '/api/public/competitors/sync-all'
     | '/api/public/insights/weekly'
     | '/api/public/tiktok/callback'
     | '/api/public/tiktok/sync-all'
@@ -284,7 +295,6 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   TermsRoute: typeof TermsRoute
   ApiPublicAlertsDailyRoute: typeof ApiPublicAlertsDailyRoute
-  ApiPublicCompetitorsSyncAllRoute: typeof ApiPublicCompetitorsSyncAllRoute
   ApiPublicInsightsWeeklyRoute: typeof ApiPublicInsightsWeeklyRoute
   ApiPublicTiktokCallbackRoute: typeof ApiPublicTiktokCallbackRoute
   ApiPublicTiktokSyncAllRoute: typeof ApiPublicTiktokSyncAllRoute
@@ -379,6 +389,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/tiktok': {
+      id: '/_authenticated/tiktok'
+      path: '/tiktok'
+      fullPath: '/tiktok'
+      preLoaderRoute: typeof AuthenticatedTiktokRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/topics': {
       id: '/_authenticated/topics'
       path: '/topics'
@@ -386,18 +403,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTopicsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/youtube': {
+      id: '/_authenticated/youtube'
+      path: '/youtube'
+      fullPath: '/youtube'
+      preLoaderRoute: typeof AuthenticatedYoutubeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/public/alerts/daily': {
       id: '/api/public/alerts/daily'
       path: '/api/public/alerts/daily'
       fullPath: '/api/public/alerts/daily'
       preLoaderRoute: typeof ApiPublicAlertsDailyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/competitors/sync-all': {
-      id: '/api/public/competitors/sync-all'
-      path: '/api/public/competitors/sync-all'
-      fullPath: '/api/public/competitors/sync-all'
-      preLoaderRoute: typeof ApiPublicCompetitorsSyncAllRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/insights/weekly': {
@@ -452,7 +469,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIdeaRoute: typeof AuthenticatedIdeaRoute
   AuthenticatedInsightsRoute: typeof AuthenticatedInsightsRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedTiktokRoute: typeof AuthenticatedTiktokRoute
   AuthenticatedTopicsRoute: typeof AuthenticatedTopicsRoute
+  AuthenticatedYoutubeRoute: typeof AuthenticatedYoutubeRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -462,7 +481,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIdeaRoute: AuthenticatedIdeaRoute,
   AuthenticatedInsightsRoute: AuthenticatedInsightsRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedTiktokRoute: AuthenticatedTiktokRoute,
   AuthenticatedTopicsRoute: AuthenticatedTopicsRoute,
+  AuthenticatedYoutubeRoute: AuthenticatedYoutubeRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -476,7 +497,6 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   TermsRoute: TermsRoute,
   ApiPublicAlertsDailyRoute: ApiPublicAlertsDailyRoute,
-  ApiPublicCompetitorsSyncAllRoute: ApiPublicCompetitorsSyncAllRoute,
   ApiPublicInsightsWeeklyRoute: ApiPublicInsightsWeeklyRoute,
   ApiPublicTiktokCallbackRoute: ApiPublicTiktokCallbackRoute,
   ApiPublicTiktokSyncAllRoute: ApiPublicTiktokSyncAllRoute,

@@ -22,6 +22,8 @@ export function useOpenPalette(): () => void {
 
 const PAGES = [
   { label: "Overview", to: "/dashboard" },
+  { label: "YouTube dashboard", to: "/youtube" },
+  { label: "TikTok dashboard", to: "/tiktok" },
   { label: "Topics", to: "/topics" },
   { label: "Channels", to: "/channels" },
   { label: "Calendar", to: "/calendar" },
@@ -104,7 +106,7 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
                   value={`topic ${t.title} ${t.searchTerm}`}
                   onSelect={() => run(() => void navigate({ to: "/topics", search: { topic: t.id } }))}
                 >
-                  <ChannelDot color={channelColor.get(t.channelId) ?? "#8A8780"} size={6} />
+                  <ChannelDot color={channelColor.get(t.channelId) ?? "#8B93A5"} size={6} />
                   <span className="ml-2 truncate">{t.title}</span>
                   <CommandShortcut>{t.column}</CommandShortcut>
                 </CommandItem>

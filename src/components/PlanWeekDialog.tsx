@@ -110,7 +110,7 @@ export function PlanWeekDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:items-center">
-      <div role="dialog" aria-label="Plan the week" className="hair bg-surface w-full max-w-[560px]">
+      <div role="dialog" aria-label="Plan the week" className="card w-full max-w-[560px]">
         <div className="hair-b flex items-center justify-between px-5 py-4">
           <div>
             <Label>Weekly targets</Label>
@@ -119,7 +119,7 @@ export function PlanWeekDialog({
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="text-muted-foreground hover:text-foreground transition-editorial text-[12px] tracking-[0.14em] uppercase"
+            className="text-muted-foreground hover:text-foreground transition-editorial text-[12px]"
           >
             Close
           </button>
@@ -180,7 +180,7 @@ export function PlanWeekDialog({
               type="button"
               onClick={() => void applyPlan()}
               disabled={total === 0 || apply.isPending}
-              className="bg-lime text-background transition-editorial px-3.5 py-2 text-[13px] font-medium hover:opacity-85 disabled:opacity-40"
+              className="bg-lime text-white rounded-lg transition-editorial px-3.5 py-2 text-[13px] font-medium hover:opacity-85 disabled:opacity-40"
             >
               Apply
             </button>

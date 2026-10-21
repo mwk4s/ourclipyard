@@ -232,7 +232,7 @@ interface PlaylistItemsResponse {
   items?: { contentDetails?: { videoId?: string } }[];
 }
 
-interface VideoInfo {
+export interface VideoInfo {
   title: string;
   publishedAt: string | null;
   views: number;
@@ -290,7 +290,7 @@ async function fetchVideoDetails(accessToken: string, ids: string[]): Promise<Ma
 }
 
 /** One lifetime-views snapshot per clip per day, the basis of first-day estimates. */
-async function recordSnapshots(channelId: string, details: Map<string, VideoInfo>): Promise<void> {
+export async function recordSnapshots(channelId: string, details: Map<string, VideoInfo>): Promise<void> {
   if (details.size === 0) return;
   const { data: rows } = await supabaseAdmin
     .from("clips")
@@ -312,7 +312,7 @@ async function recordSnapshots(channelId: string, details: Map<string, VideoInfo
 }
 
 /** Connects synced clips to the topics they were posted from ("Mark as posted" links). */
-async function linkPostedTopics(channelId: string): Promise<void> {
+export async function linkPostedTopics(channelId: string): Promise<void> {
   const { data: topics } = await supabaseAdmin
     .from("topics")
     .select("id, posted_url")

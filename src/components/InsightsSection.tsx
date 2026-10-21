@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { ChannelDot, Label, SectionTitle } from "@/components/ui-kit";
 import { useAnalyzePerformance, useInsights } from "@/hooks/use-insights";
-import { useAdaptTitle } from "@/hooks/use-insights";
-import { useAddTopics, useWorkspace } from "@/hooks/use-workspace";
-import { INSIGHT_MIN_CLIPS, INSIGHT_MIN_SAMPLE, repurposeCandidate } from "@/lib/analytics-derive";
+import { useWorkspace } from "@/hooks/use-workspace";
+import { INSIGHT_MIN_CLIPS, INSIGHT_MIN_SAMPLE } from "@/lib/analytics-derive";
 import type { Channel } from "@/lib/db";
 
 /** "What's working" — measured patterns only, never invented ones. */
@@ -46,7 +45,7 @@ export function WhatsWorking({ channels }: { channels: Channel[] }) {
                   type="button"
                   onClick={() => void run(channel.id)}
                   disabled={pending === channel.id}
-                  className="text-muted-foreground hover:text-foreground transition-editorial text-[11px] tracking-[0.12em] uppercase disabled:opacity-50"
+                  className="text-muted-foreground hover:text-foreground transition-editorial text-[11px] disabled:opacity-50"
                 >
                   {pending === channel.id ? "Analysing" : "Analyse"}
                 </button>
@@ -82,71 +81,5 @@ export function WhatsWorking({ channels }: { channels: Channel[] }) {
 
       {error ? <p className="text-danger text-[12px]">{error}</p> : null}
     </section>
-  );
-}
-
-/** One compact row, and only when an honest repurposing candidate exists. */
-export function RepurposeRow({ channels }: { channels: Channel[] }) {
-  const { data: workspace } = useWorkspace();
-  const adapt = useAdaptTitle();
-  const addTopics = useAddTopics();
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const candidate = repurposeCandidate(channels, workspace.clips, workspace.topics);
-  if (!candidate) return null;
-
-  async function apply() {
-    if (!candidate) return;
-    setError(null);
-    const result = await adapt.mutateAsync({
-      fromChannelId: candidate.fromChannel.id,
-      toChannelId: candidate.toChannel.id,
-      title: candidate.clip.title,
-    });
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    await addTopics.mutateAsync([
-      {
-        channelId: candidate.toChannel.id,
-        title: result.title,
-        searchTerm: candidate.clip.title,
-        hook: "",
-        why: `Adapted from a top-10% clip on ${candidate.fromChannel.handle}.`,
-        score: 70,
-        targetDate: null,
-        source: "ai" as const,
-      },
-    ]);
-    setDone(true);
-  }
-
-  return (
-    <div className="hair bg-surface flex flex-wrap items-center justify-between gap-3 p-3">
-      <span className="min-w-0 text-[13px] leading-snug">
-        This performed well on {candidate.fromChannel.handle} — worth adapting for{" "}
-        {candidate.toChannel.handle}?
-        <span className="text-muted-foreground mt-1 block text-[12px]">
-          {candidate.clip.title}
-        </span>
-      </span>
-      {done ? (
-        <span className="text-muted-foreground shrink-0 text-[12px]">
-          Added to {candidate.toChannel.handle}
-        </span>
-      ) : (
-        <button
-          type="button"
-          onClick={() => void apply()}
-          disabled={adapt.isPending || addTopics.isPending}
-          className="hair text-foreground transition-editorial hover:bg-raised shrink-0 px-3 py-1.5 text-[12.5px] disabled:opacity-50"
-        >
-          {adapt.isPending ? "Adapting" : `Adapt for ${candidate.toChannel.handle}`}
-        </button>
-      )}
-      {error ? <span className="text-danger w-full text-[12px]">{error}</span> : null}
-    </div>
   );
 }

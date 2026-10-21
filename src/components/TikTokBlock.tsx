@@ -21,11 +21,11 @@ import type { Channel, TikTokPost } from "@/lib/db";
 import { compact, shortDate } from "@/lib/format";
 
 const fieldCls =
-  "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50";
+  "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-lg px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50";
 const textBtn =
-  "text-muted-foreground hover:text-foreground transition-editorial text-[12px] tracking-[0.14em] uppercase disabled:opacity-50";
+  "text-muted-foreground hover:text-foreground transition-editorial text-[12px] disabled:opacity-50";
 const primaryBtn =
-  "bg-lime text-background transition-editorial shrink-0 px-3 py-2 text-[12.5px] font-medium hover:opacity-85 disabled:opacity-50";
+  "bg-lime text-white rounded-lg transition-editorial shrink-0 px-3 py-2 text-[12.5px] font-medium hover:opacity-85 disabled:opacity-50";
 
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : "Something went wrong. Try again.";
@@ -111,7 +111,7 @@ function PostRow({ post, channel }: { post: TikTokPost; channel: Channel }) {
             <select
               value={post.clipId ?? ""}
               onChange={(e) => link.mutate({ postId: post.id, clipId: e.target.value || null })}
-              className="hair bg-raised text-foreground max-w-[220px] rounded-[2px] px-2 py-1 text-[11.5px]"
+              className="hair bg-raised text-foreground max-w-[220px] rounded-lg px-2 py-1 text-[11.5px]"
               aria-label="Same clip on YouTube"
             >
               <option value="">Same clip on YouTube: none</option>
@@ -133,7 +133,7 @@ function PostRow({ post, channel }: { post: TikTokPost; channel: Channel }) {
                 <button
                   type="button"
                   onClick={() => remove.mutate(post.id)}
-                  className="text-danger transition-editorial text-[12px] tracking-[0.14em] uppercase"
+                  className="text-danger transition-editorial text-[12px]"
                 >
                   Remove
                 </button>
@@ -281,7 +281,7 @@ export function TikTokBlock({ channel }: { channel: Channel }) {
             </button>
           ) : (
             <span className="text-muted-foreground text-[12px]">
-              Auto-sync turns on once your TikTok developer app is approved (see Settings).
+              Auto-sync turns on once your TikTok developer app is set up (steps on the TikTok page).
             </span>
           )}
           {!isApi ? (

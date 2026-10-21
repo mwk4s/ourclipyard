@@ -3,10 +3,24 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   disconnectYoutube,
   listYoutubeConnections,
+  refreshYouTube,
   startYoutubeOAuth,
   syncChannelAnalytics,
   type ConnectionSummary,
 } from "@/lib/youtube.functions";
+
+/** The YouTube dashboard's Refresh button (analytics when signed in, else public numbers). */
+export function useRefreshYouTube() {
+  const refresh = useServerFn(refreshYouTube);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (channelId: string) => refresh({ data: { channelId } }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+      void queryClient.invalidateQueries({ queryKey: ["youtube-connections"] });
+    },
+  });
+}
 
 export const youtubeConnectionsKey = ["youtube-connections"] as const;
 

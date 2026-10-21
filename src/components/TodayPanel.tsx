@@ -27,7 +27,7 @@ function TodayRow({
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
         <button type="button" onClick={onOpen} className="min-w-0 text-left">
           <span className="mb-1 flex items-center gap-2">
-            <ChannelDot color={channel?.color ?? "#8A8780"} size={6} />
+            <ChannelDot color={channel?.color ?? "#8B93A5"} size={6} />
             <span className="label-xs truncate">{channel?.handle}</span>
             {overdue ? (
               <span className="text-danger text-[11px]">due {shortDate(topic.targetDate)}</span>
@@ -43,7 +43,7 @@ function TodayRow({
             onClick={() => setPosting((v) => !v)}
             className={cn(
               "transition-editorial px-2.5 py-1 text-[12px]",
-              posting ? "hair text-muted-foreground" : "bg-lime text-background font-medium hover:opacity-85",
+              posting ? "hair text-muted-foreground" : "bg-lime text-white rounded-lg font-medium hover:opacity-85",
             )}
           >
             {posting ? "Cancel" : "Mark posted"}

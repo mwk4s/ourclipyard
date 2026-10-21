@@ -29,11 +29,13 @@ export type Database = {
           subscribers: number
           subscribers_gained: number
           subscribers_lost: number
+          total_views: number
           user_id: string
           video_count: number
           views: number
         }
         Insert: {
+          total_views?: number
           average_view_duration?: number
           average_view_percentage?: number
           channel_id: string
@@ -52,6 +54,7 @@ export type Database = {
           views?: number
         }
         Update: {
+          total_views?: number
           average_view_duration?: number
           average_view_percentage?: number
           channel_id?: string
@@ -94,6 +97,7 @@ export type Database = {
           weekly_target: number
           workspace_id: string | null
           youtube_channel_id: string | null
+          youtube_refreshed_at: string | null
         }
         Insert: {
           accent_color?: string
@@ -109,6 +113,7 @@ export type Database = {
           weekly_target?: number
           workspace_id?: string | null
           youtube_channel_id?: string | null
+          youtube_refreshed_at?: string | null
         }
         Update: {
           accent_color?: string
@@ -124,6 +129,7 @@ export type Database = {
           weekly_target?: number
           workspace_id?: string | null
           youtube_channel_id?: string | null
+          youtube_refreshed_at?: string | null
         }
         Relationships: [
           {

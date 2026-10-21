@@ -17,6 +17,18 @@ export function Label({ children, className }: { children: ReactNode; className?
   return <div className={cn("label-xs", className)}>{children}</div>;
 }
 
+/** The Clipyard mark + serif wordmark. */
+export function Logo({ size = 28, className }: { size?: number; className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-2.5", className)}>
+      <img src="/icon.svg" alt="" width={size} height={size} className="shrink-0" />
+      <span className="display leading-none" style={{ fontSize: size * 0.82 }}>
+        Clipyard
+      </span>
+    </span>
+  );
+}
+
 export function PageHeader({
   title,
   meta,
@@ -27,24 +39,30 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4 pb-6 sm:flex sm:justify-between">
+    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pb-10">
       <div className="min-w-0">
-        {meta ? <Label className="mb-2">{meta}</Label> : null}
-        <h1 className="display truncate text-3xl font-semibold sm:text-4xl">{title}</h1>
+        <h1 className="display text-[44px] leading-[1.05] sm:text-[56px]">{title}</h1>
+        {meta ? <p className="text-muted-foreground mt-3 text-[15px]">{meta}</p> : null}
       </div>
-      {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
   );
 }
 
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="hair-b mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 pb-2">
-      <Label>{children}</Label>
-      {aside ? <div className="label-xs shrink-0">{aside}</div> : null}
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+      <h2 className="display text-[28px] leading-tight">{children}</h2>
+      {aside ? <div className="text-muted-foreground text-[13px]">{aside}</div> : null}
     </div>
   );
 }
+
+/** Primary and secondary buttons in the rounded style. */
+export const buttonPrimary =
+  "bg-lime transition-editorial inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-[13.5px] font-medium text-white hover:brightness-110 disabled:opacity-50";
+export const buttonSecondary =
+  "hair transition-editorial inline-flex items-center justify-center gap-2 px-4 py-2 text-[13.5px] text-foreground hover:bg-raised disabled:opacity-50";
 
 export function Delta({ value, invert = false }: { value: number; invert?: boolean }) {
   const good = invert ? value < 0 : value > 0;
@@ -77,7 +95,7 @@ export function StatTile({
   live?: boolean;
 }) {
   return (
-    <div className="hair bg-surface hover:bg-raised transition-editorial p-4 sm:p-5">
+    <div className="card transition-editorial p-5">
       <div className="flex items-center gap-2">
         <Label>{label}</Label>
         {live ? (
@@ -87,7 +105,7 @@ export function StatTile({
           />
         ) : null}
       </div>
-      <div className="num mt-3 flex items-baseline gap-1 text-[42px] leading-none sm:text-[56px]">
+      <div className="num mt-3 flex items-baseline gap-1 text-[34px] leading-none sm:text-[42px]">
         <span>{value}</span>
         {suffix ? <span className="text-muted-foreground text-2xl">{suffix}</span> : null}
       </div>
@@ -158,12 +176,12 @@ export function AnimatedNumber({
   return <span className="tabular-nums">{format(Math.round(shown))}</span>;
 }
 
-/** Tiny uppercase platform marker — no extra colour, so lime stays the only accent. */
+/** Small platform marker — no extra colour, so blue stays the only accent. */
 export function PlatformTag({ platform }: { platform: "yt" | "tt" }) {
   return (
     <span
       title={platform === "yt" ? "YouTube" : "TikTok"}
-      className="hair text-muted-foreground inline-flex shrink-0 items-center rounded-[2px] px-1 py-px text-[9.5px] leading-3 font-medium tracking-[0.12em] uppercase"
+      className="hair text-muted-foreground inline-flex shrink-0 items-center rounded-md px-1.5 py-px text-[10px] leading-4 font-semibold tracking-[0.04em]"
     >
       {platform === "yt" ? "YT" : "TT"}
     </span>
@@ -190,7 +208,7 @@ export function Thumb({
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={cn(
-        "bg-raised shrink-0 rounded-[2px] object-cover",
+        "bg-raised shrink-0 rounded-lg object-cover",
         shape === "wide" ? "h-9 w-16" : "h-12 w-[27px]",
       )}
     />
@@ -200,23 +218,25 @@ export function Thumb({
 /** Shown instead of empty dashboards until the first channel exists. */
 export function EmptyWorkspace() {
   const steps = [
-    { n: "01", title: "Add a channel", hint: "Handle, niche and weekly target.", to: "/channels", search: { add: "1" } },
-    { n: "02", title: "Connect YouTube", hint: "Pulls real views and subscribers.", to: "/channels", search: {} },
-    { n: "03", title: "Generate topics", hint: "AI ideas grounded in what's trending.", to: "/topics", search: { generate: "1" } },
+    { n: "1", title: "Add a channel", hint: "Handle, niche and weekly target.", to: "/channels", search: { add: "1" } },
+    { n: "2", title: "Refresh its numbers", hint: "One click on the YouTube or TikTok page.", to: "/youtube", search: {} },
+    { n: "3", title: "Generate topics", hint: "AI ideas for your next clips.", to: "/topics", search: { generate: "1" } },
   ] as const;
   return (
-    <section className="hair bg-surface p-5 sm:p-8">
+    <section className="card p-6 sm:p-8">
       <div className="label-xs">Get started</div>
-      <h2 className="display mt-2 text-2xl font-semibold sm:text-3xl">Three steps to a live dashboard</h2>
-      <ol className="mt-6 grid gap-px bg-[var(--border)] sm:grid-cols-3">
+      <h2 className="display mt-1 text-[32px] leading-tight">Three steps to a live dashboard</h2>
+      <ol className="mt-6 grid gap-3 sm:grid-cols-3">
         {steps.map((step) => (
-          <li key={step.n} className="bg-surface">
+          <li key={step.n}>
             <Link
               to={step.to}
               search={step.search}
-              className="transition-editorial hover:bg-raised block h-full p-4"
+              className="hair transition-editorial hover:bg-raised block h-full rounded-xl p-4"
             >
-              <span className="num text-lime text-[28px] leading-none">{step.n}</span>
+              <span className="bg-[var(--accent-soft)] text-lime grid h-8 w-8 place-items-center rounded-full text-[14px] font-semibold">
+                {step.n}
+              </span>
               <span className="mt-3 block text-[14px] font-medium">{step.title}</span>
               <span className="text-muted-foreground mt-1 block text-[12.5px]">{step.hint}</span>
             </Link>
@@ -231,7 +251,7 @@ export function Chip({ children, className }: { children: ReactNode; className?:
   return (
     <span
       className={cn(
-        "hair text-muted-foreground inline-flex items-center gap-1 rounded-[2px] px-1.5 py-0.5 text-[11px] leading-4",
+        "hair text-muted-foreground inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[11px] leading-4",
         className,
       )}
     >
@@ -245,8 +265,8 @@ export function Score({ value }: { value: number }) {
   return (
     <span
       className={cn(
-        "num rounded-[2px] px-1.5 py-0.5 text-[13px] leading-4",
-        hot ? "bg-lime text-background" : "hair text-foreground",
+        "num rounded-lg px-1.5 py-0.5 text-[13px] leading-4",
+        hot ? "bg-lime text-white rounded-lg" : "hair text-foreground",
       )}
       title="Estimated hook strength"
     >
@@ -268,9 +288,9 @@ export function ProgressBar({
   const behind = value < target;
   return (
     <div className="flex items-center gap-2">
-      <div className="bg-raised h-[3px] w-full max-w-[110px] overflow-hidden">
+      <div className="bg-raised h-[5px] w-full max-w-[110px] overflow-hidden rounded-full">
         <div
-          className="h-full transition-editorial"
+          className="h-full rounded-full transition-editorial"
           style={{ width: `${pct}%`, background: behind ? "var(--danger)" : color }}
         />
       </div>

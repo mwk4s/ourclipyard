@@ -130,7 +130,7 @@ export async function seedDemoData(): Promise<void> {
         audience: "Fans who watch every card and argue about the details afterwards",
         clip_style: "Tight 30-60s cuts, on-screen text, slow-motion replays, no face cam",
         weekly_target: 8,
-        accent_color: "#D6FF3F",
+        accent_color: "#5B8DEF",
       })
       .select("id")
       .single();

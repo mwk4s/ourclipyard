@@ -266,22 +266,7 @@ export const generateTopics = createServerFn({ method: "POST" })
             ].join("\n");
           })();
 
-    const { data: trendingRows } = await supabase
-      .from("trending_videos")
-      .select("title, channel_title, views, published_at")
-      .eq("channel_id", channel.id)
-      .order("views", { ascending: false })
-      .limit(15);
-
-    const trendingList = (trendingRows ?? [])
-      .map(
-        (v) =>
-          `- ${v.title} (${v.channel_title}) — ${Number(v.views).toLocaleString()} views, published ${String(v.published_at).slice(0, 10)}`,
-      )
-      .join("\n");
-
-    let trendingNote: string | undefined =
-      trendingList.length === 0 ? "Trending data unavailable — ideas are not grounded in YouTube numbers." : undefined;
+    let researchNote: string | undefined;
 
     const model = data.model ?? DEFAULT_MODEL;
     const contextBlock = [
@@ -291,8 +276,6 @@ export const generateTopics = createServerFn({ method: "POST" })
       `Clip style: ${channel.clip_style || "not specified"}`,
       `Extra keywords / angle: ${data.extraKeywords?.trim() || "none given"}`,
       `Today: ${new Date().toISOString().slice(0, 10)}`,
-      "",
-      `Currently trending videos in this niche (real view counts):\n${trendingList || "- (none cached)"}`,
     ].join("\n");
 
     // Call A — grounded research. Billed per search query, so at most once per action.
@@ -334,7 +317,7 @@ export const generateTopics = createServerFn({ method: "POST" })
         findings = "";
       }
       if (!findings) {
-        trendingNote = "Live research was unavailable — ideas fall back to channel context only.";
+        researchNote = "Live research was unavailable — ideas fall back to channel context only.";
       }
     }
 
@@ -356,8 +339,6 @@ export const generateTopics = createServerFn({ method: "POST" })
       `Hooks that performed best on this channel (match their style and rhythm, never copy them):\n${hookList}`,
       "",
       `Score calibration — adjust your own scoring accordingly:\n${calibrationNote}`,
-      "",
-      `Currently trending videos in this niche (real view counts):\n${trendingList || "- (none cached)"}`,
       "",
       `Research findings from live search:\n${findings || "- (no live research available)"}`,
       "",
@@ -430,5 +411,5 @@ export const generateTopics = createServerFn({ method: "POST" })
     }));
 
     if (topics.length === 0) return { ok: false, error: "No usable ideas came back. Retry." };
-    return trendingNote ? { ok: true, topics, notice: trendingNote } : { ok: true, topics };
+    return researchNote ? { ok: true, topics, notice: researchNote } : { ok: true, topics };
   });

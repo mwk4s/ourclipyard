@@ -13,10 +13,9 @@ import {
   percentChange,
 } from "@/components/ui-kit";
 import { useWorkspace } from "@/hooks/use-workspace";
-import { TrendingPanel } from "@/components/TrendingPanel";
 import { relativeTime, useYoutubeConnections } from "@/hooks/use-youtube";
 import { compact, full, shortDate } from "@/lib/format";
-import { RepurposeRow, WhatsWorking } from "@/components/InsightsSection";
+import { WhatsWorking } from "@/components/InsightsSection";
 import { TodayPanel } from "@/components/TodayPanel";
 import { AudienceSection } from "@/components/AudienceSection";
 import { weekStart } from "@/lib/db";
@@ -116,7 +115,7 @@ export function OverviewPage() {
         <TodayPanel channels={activeChannels} />
       </div>
 
-      <div className="grid grid-cols-2 gap-px bg-[var(--border)] lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile
           label="Total audience"
           value={<AnimatedNumber value={audience} />}
@@ -150,7 +149,7 @@ export function OverviewPage() {
 
       <section className="mt-12">
         <SectionTitle aside="Daily views">Combined performance</SectionTitle>
-        <div className="hair bg-surface p-4 pt-6 sm:p-6">
+        <div className="card p-4 pt-6 sm:p-6">
           <div className="mb-6 flex flex-wrap items-end gap-x-10 gap-y-4">
             <div>
               <Label>30-day total</Label>
@@ -183,7 +182,7 @@ export function OverviewPage() {
                 <XAxis
                   dataKey="date"
                   tickFormatter={(v: string) => shortDate(v)}
-                  tick={{ fill: "#8A8780", fontSize: 11 }}
+                  tick={{ fill: "#8B93A5", fontSize: 11 }}
                   axisLine={false}
                   tickLine={false}
                   interval={6}
@@ -191,7 +190,7 @@ export function OverviewPage() {
                 />
                 <YAxis
                   tickFormatter={(v: number) => compact(v)}
-                  tick={{ fill: "#8A8780", fontSize: 11 }}
+                  tick={{ fill: "#8B93A5", fontSize: 11 }}
                   axisLine={false}
                   tickLine={false}
                   width={44}
@@ -200,10 +199,10 @@ export function OverviewPage() {
                 <Line
                   type="linear"
                   dataKey="views"
-                  stroke="#D6FF3F"
+                  stroke="#5B8DEF"
                   strokeWidth={1.5}
                   dot={false}
-                  activeDot={{ r: 2.5, fill: "#D6FF3F", strokeWidth: 0 }}
+                  activeDot={{ r: 2.5, fill: "#5B8DEF", strokeWidth: 0 }}
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -216,15 +215,7 @@ export function OverviewPage() {
       </div>
 
       <div className="mt-12">
-        <RepurposeRow channels={activeChannels} />
-      </div>
-
-      <div className="mt-12">
         <WhatsWorking channels={activeChannels} />
-      </div>
-
-      <div className="mt-12">
-        <TrendingPanel channelId={activeChannels[0]?.id ?? ""} />
       </div>
 
       <div className="mt-12 grid gap-10 lg:grid-cols-2 lg:gap-12">
@@ -278,7 +269,7 @@ export function OverviewPage() {
                 >
                   <div className="min-w-0">
                     <div className="mb-1 flex items-center gap-2">
-                      <ChannelDot color={ch?.color ?? "#8A8780"} size={6} />
+                      <ChannelDot color={ch?.color ?? "#8B93A5"} size={6} />
                       <span className="label-xs">{ch?.handle}</span>
                     </div>
                     <div className="truncate text-[13.5px]">{t.title}</div>

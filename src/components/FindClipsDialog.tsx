@@ -11,8 +11,8 @@ function ScoreChip({ value }: { value: number }) {
   return (
     <span
       className={cn(
-        "num rounded-[2px] px-1.5 py-0.5 text-[11px] leading-4",
-        value >= 75 ? "bg-lime text-background" : "hair text-muted-foreground",
+        "num rounded-lg px-1.5 py-0.5 text-[11px] leading-4",
+        value >= 75 ? "bg-lime text-white rounded-lg" : "hair text-muted-foreground",
       )}
       title="Estimated clip strength"
     >
@@ -122,7 +122,7 @@ export function FindClipsDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:items-center">
-      <div role="dialog" aria-label="Find clips" className="hair bg-surface w-full max-w-[720px]">
+      <div role="dialog" aria-label="Find clips" className="card w-full max-w-[720px]">
         <div className="hair-b flex items-center justify-between px-5 py-4">
           <div>
             <Label>Clip finder</Label>
@@ -134,7 +134,7 @@ export function FindClipsDialog({
               onOpenChange(false);
               reset();
             }}
-            className="text-muted-foreground hover:text-foreground transition-editorial text-[12px] tracking-[0.14em] uppercase"
+            className="text-muted-foreground hover:text-foreground transition-editorial text-[12px]"
           >
             Close
           </button>
@@ -146,7 +146,7 @@ export function FindClipsDialog({
             <select
               value={activeId}
               onChange={(e) => setChannelId(e.target.value)}
-              className="hair bg-raised text-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px]"
+              className="hair bg-raised text-foreground w-full rounded-lg px-2.5 py-2 text-[13px]"
             >
               {channels.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -162,7 +162,7 @@ export function FindClipsDialog({
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://www.youtube.com/watch?v=…"
-              className="hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50"
+              className="hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-lg px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50"
             />
           </div>
 
@@ -225,7 +225,7 @@ export function FindClipsDialog({
                     >
                       <span
                         className={cn(
-                          "hair mt-0.5 grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[2px]",
+                          "hair mt-0.5 grid h-[15px] w-[15px] shrink-0 place-items-center rounded-lg",
                           on && "bg-lime border-[var(--lime)]",
                         )}
                       >
@@ -237,7 +237,7 @@ export function FindClipsDialog({
                           {m.hook}
                         </span>
                         <span className="mt-2 flex flex-wrap items-center gap-1.5">
-                          <span className="hair num text-foreground rounded-[2px] px-1.5 py-0.5 text-[11px] leading-4">
+                          <span className="hair num text-foreground rounded-lg px-1.5 py-0.5 text-[11px] leading-4">
                             {m.start_time}–{m.end_time}
                           </span>
                           <span className="text-muted-foreground text-[11px]">{m.seconds}s</span>
@@ -273,7 +273,7 @@ export function FindClipsDialog({
                 type="button"
                 onClick={() => void addToSourcing()}
                 disabled={selected.size === 0 || addTopics.isPending}
-                className="bg-lime text-background transition-editorial px-3.5 py-2 text-[13px] font-medium hover:opacity-85 disabled:opacity-40"
+                className="bg-lime text-white rounded-lg transition-editorial px-3.5 py-2 text-[13px] font-medium hover:opacity-85 disabled:opacity-40"
               >
                 Add {selected.size} to sourcing
               </button>

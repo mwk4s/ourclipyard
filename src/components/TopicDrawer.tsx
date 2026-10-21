@@ -14,9 +14,9 @@ import { isTikTokUrl, youtubeThumbnail, youtubeVideoId } from "@/lib/links";
 import { cn } from "@/lib/utils";
 
 const fieldCls =
-  "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50";
+  "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-lg px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50";
 const textBtn =
-  "text-muted-foreground hover:text-foreground transition-editorial text-[12px] tracking-[0.14em] uppercase disabled:opacity-50";
+  "text-muted-foreground hover:text-foreground transition-editorial text-[12px] disabled:opacity-50";
 
 /** "Mark as posted" with an optional YouTube or TikTok link. */
 export function MarkPostedForm({ topic, onDone }: { topic: Topic; onDone?: () => void }) {
@@ -49,7 +49,7 @@ export function MarkPostedForm({ topic, onDone }: { topic: Topic; onDone?: () =>
         <button
           type="submit"
           disabled={markPosted.isPending}
-          className="bg-lime text-background transition-editorial shrink-0 px-3 py-2 text-[12.5px] font-medium hover:opacity-85 disabled:opacity-50"
+          className="bg-lime text-white rounded-lg transition-editorial shrink-0 px-3 py-2 text-[12.5px] font-medium hover:opacity-85 disabled:opacity-50"
         >
           {markPosted.isPending ? "Saving…" : "Mark posted"}
         </button>
@@ -147,7 +147,7 @@ export function TopicDrawer({ topic, onClose }: { topic: Topic; onClose: () => v
         <div className="hair-b flex items-start justify-between gap-4 px-5 py-5">
           <div className="min-w-0">
             <div className="mb-2 flex items-center gap-2">
-              <ChannelDot color={channel?.color ?? "#8A8780"} />
+              <ChannelDot color={channel?.color ?? "#8B93A5"} />
               <Label>{channel?.handle ?? "Channel"}</Label>
               <span className="label-xs opacity-60">· {topic.source}</span>
             </div>
@@ -165,9 +165,9 @@ export function TopicDrawer({ topic, onClose }: { topic: Topic; onClose: () => v
               type="button"
               onClick={() => update.mutate({ id: topic.id, patch: { status: col.id } })}
               className={cn(
-                "transition-editorial rounded-[2px] px-2.5 py-1 text-[11.5px] tracking-[0.1em] uppercase",
+                "transition-editorial rounded-lg px-2.5 py-1 text-[11.5px]",
                 topic.column === col.id
-                  ? "bg-lime text-background"
+                  ? "bg-lime text-white rounded-lg"
                   : "hair text-muted-foreground hover:text-foreground",
               )}
             >
@@ -296,7 +296,7 @@ export function TopicDrawer({ topic, onClose }: { topic: Topic; onClose: () => v
                     remove.mutate(topic.id);
                     onClose();
                   }}
-                  className="text-danger transition-editorial text-[12px] tracking-[0.14em] uppercase"
+                  className="text-danger transition-editorial text-[12px]"
                 >
                   Delete for good
                 </button>

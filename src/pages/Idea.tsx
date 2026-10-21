@@ -6,7 +6,7 @@ import { useAddTopics } from "@/hooks/use-workspace";
 import type { IdeaSearch } from "@/lib/search-params";
 
 const fieldCls =
-  "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-3 py-3 text-[15px] outline-none focus:border-[var(--lime)]/50";
+  "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-lg px-3 py-3 text-[15px] outline-none focus:border-[var(--lime)]/50";
 
 /** Quick capture: one idea in two taps, made for the phone home-screen shortcut. */
 export function IdeaPage() {
@@ -107,7 +107,7 @@ export function IdeaPage() {
         <button
           type="submit"
           disabled={addTopics.isPending}
-          className="bg-lime text-background transition-editorial py-3 text-[15px] font-medium hover:opacity-85 disabled:opacity-50"
+          className="bg-lime text-white rounded-lg transition-editorial py-3 text-[15px] font-medium hover:opacity-85 disabled:opacity-50"
         >
           {addTopics.isPending ? "Saving…" : "Save idea"}
         </button>

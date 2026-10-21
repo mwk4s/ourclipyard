@@ -34,7 +34,7 @@ export function UserMenu({ className }: { className?: string }) {
         type="button"
         onClick={signOut}
         disabled={busy}
-        className="hair text-muted-foreground hover:text-foreground hover:bg-raised transition-editorial mt-1 w-full rounded-[2px] px-3 py-1.5 text-[12px] disabled:opacity-60"
+        className="hair text-muted-foreground hover:text-foreground hover:bg-raised transition-editorial mt-1 w-full rounded-lg px-3 py-1.5 text-[12px] disabled:opacity-60"
       >
         {busy ? "Signing out…" : "Log out"}
       </button>

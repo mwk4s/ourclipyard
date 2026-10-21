@@ -15,8 +15,8 @@ function ScoreChip({ value }: { value: number }) {
   return (
     <span
       className={cn(
-        "num rounded-[2px] px-1.5 py-0.5 text-[11px] leading-4",
-        value >= 75 ? "bg-lime text-background" : "hair text-muted-foreground",
+        "num rounded-lg px-1.5 py-0.5 text-[11px] leading-4",
+        value >= 75 ? "bg-lime text-white rounded-lg" : "hair text-muted-foreground",
       )}
       title="Estimated hook strength"
     >
@@ -152,7 +152,7 @@ export function GenerateTopicsDialog({
       <div
         role="dialog"
         aria-label="Generate topics"
-        className="hair bg-surface w-full max-w-[720px]"
+        className="card w-full max-w-[720px]"
       >
         <div className="hair-b flex items-center justify-between px-5 py-4">
           <div>
@@ -165,7 +165,7 @@ export function GenerateTopicsDialog({
               onOpenChange(false);
               reset();
             }}
-            className="text-muted-foreground hover:text-foreground transition-editorial text-[12px] tracking-[0.14em] uppercase"
+            className="text-muted-foreground hover:text-foreground transition-editorial text-[12px]"
           >
             Close
           </button>
@@ -177,7 +177,7 @@ export function GenerateTopicsDialog({
             <select
               value={activeId}
               onChange={(e) => setChannelId(e.target.value)}
-              className="hair bg-raised text-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px]"
+              className="hair bg-raised text-foreground w-full rounded-lg px-2.5 py-2 text-[13px]"
             >
               {channels.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -192,7 +192,7 @@ export function GenerateTopicsDialog({
             <select
               value={tone}
               onChange={(e) => setTone(e.target.value)}
-              className="hair bg-raised text-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px]"
+              className="hair bg-raised text-foreground w-full rounded-lg px-2.5 py-2 text-[13px]"
             >
               {TONES.map((t) => (
                 <option key={t} value={t}>
@@ -208,7 +208,7 @@ export function GenerateTopicsDialog({
               value={keywords}
               onChange={(e) => setKeywords(e.target.value)}
               placeholder={`e.g. ${(channel?.niche || "clips").toLowerCase()}, weekly recaps`}
-              className="hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50"
+              className="hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-lg px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50"
             />
           </div>
 
@@ -229,9 +229,9 @@ export function GenerateTopicsDialog({
 
           <div className="sm:col-span-2 flex items-start justify-between gap-4">
             <div>
-              <Label>Ground in trending data</Label>
+              <Label>Research the web first</Label>
               <p className="text-muted-foreground mt-1 text-[12px]">
-                Searches the live web and this week's trending videos before writing ideas.
+                Searches the live web for what's being talked about before writing ideas.
               </p>
             </div>
             <button
@@ -240,7 +240,7 @@ export function GenerateTopicsDialog({
               aria-checked={ground}
               onClick={() => setGround((v) => !v)}
               className={cn(
-                "hair transition-editorial mt-0.5 h-[18px] w-[34px] shrink-0 rounded-[2px] p-[2px]",
+                "hair transition-editorial mt-0.5 h-[18px] w-[34px] shrink-0 rounded-lg p-[2px]",
                 ground ? "bg-lime border-[var(--lime)]" : "bg-raised",
               )}
             >
@@ -305,7 +305,7 @@ export function GenerateTopicsDialog({
                     >
                       <span
                         className={cn(
-                          "hair mt-0.5 grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[2px]",
+                          "hair mt-0.5 grid h-[15px] w-[15px] shrink-0 place-items-center rounded-lg",
                           on && "bg-lime border-[var(--lime)]",
                         )}
                       >
@@ -337,7 +337,7 @@ export function GenerateTopicsDialog({
                               target="_blank"
                               rel="noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="text-muted-foreground hover:text-foreground transition-editorial text-[11px] tracking-[0.12em] uppercase underline"
+                              className="text-muted-foreground hover:text-foreground transition-editorial text-[11px] underline"
                             >
                               source
                             </a>
@@ -370,7 +370,7 @@ export function GenerateTopicsDialog({
                 type="button"
                 onClick={() => void addToBoard()}
                 disabled={selected.size === 0 || addTopics.isPending}
-                className="bg-lime text-background transition-editorial px-3.5 py-2 text-[13px] font-medium hover:opacity-85 disabled:opacity-40"
+                className="bg-lime text-white rounded-lg transition-editorial px-3.5 py-2 text-[13px] font-medium hover:opacity-85 disabled:opacity-40"
               >
                 Add {selected.size} to board
               </button>

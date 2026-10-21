@@ -38,10 +38,10 @@ import { PostingHeatmap } from "@/components/PostingHeatmap";
 import { looksLikeSameChannel } from "@/lib/connection-match";
 import { ACCURACY_MIN_TOPICS, predictionAccuracy } from "@/lib/analytics-derive";
 
-const COLOR_CHOICES = ["#D6FF3F", "#62B6FF", "#FF8A5B", "#A78BFA", "#4ADE80", "#F472B6"];
+const COLOR_CHOICES = ["#5B8DEF", "#62B6FF", "#FF8A5B", "#A78BFA", "#4ADE80", "#F472B6"];
 
 const textBtn =
-  "text-muted-foreground hover:text-foreground transition-editorial text-[12px] tracking-[0.14em] uppercase disabled:opacity-50";
+  "text-muted-foreground hover:text-foreground transition-editorial text-[12px] disabled:opacity-50";
 
 const linkCls = "text-[var(--lime)] hover:opacity-80 transition-editorial text-[12.5px] underline";
 
@@ -199,7 +199,7 @@ function ConnectionBlock({ channel }: { channel: Channel }) {
                 disconnect.mutate(channel.id);
                 setConfirming(false);
               }}
-              className="text-danger transition-editorial text-[12px] tracking-[0.14em] uppercase"
+              className="text-danger transition-editorial text-[12px]"
             >
               Confirm disconnect
             </button>
@@ -258,7 +258,7 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
           <button
             type="button"
             onClick={onClose}
-            className="text-muted-foreground hover:text-foreground transition-editorial shrink-0 text-[12px] tracking-[0.14em] uppercase"
+            className="text-muted-foreground hover:text-foreground transition-editorial shrink-0 text-[12px]"
           >
             Close
           </button>
@@ -296,18 +296,18 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
                 <YAxis
                   domain={["dataMin", "dataMax"]}
                   tickFormatter={(v: number) => compact(v)}
-                  tick={{ fill: "#8A8780", fontSize: 11 }}
+                  tick={{ fill: "#8B93A5", fontSize: 11 }}
                   axisLine={false}
                   tickLine={false}
                   width={44}
                 />
                 <Tooltip
                   contentStyle={{
-                    background: "#17171A",
+                    background: "#141925",
                     border: "1px solid rgba(255,255,255,0.07)",
                     borderRadius: 2,
                     fontSize: 12,
-                    color: "#EDEAE4",
+                    color: "#E8EBF2",
                   }}
                   labelFormatter={() => ""}
                   formatter={(v: number) => [full(v), "Subs"]}
@@ -337,18 +337,18 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
                   <XAxis dataKey="i" hide />
                   <YAxis
                     tickFormatter={(v: number) => compact(v)}
-                    tick={{ fill: "#8A8780", fontSize: 11 }}
+                    tick={{ fill: "#8B93A5", fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}
                     width={44}
                   />
                   <Tooltip
                     contentStyle={{
-                      background: "#17171A",
+                      background: "#141925",
                       border: "1px solid rgba(255,255,255,0.07)",
                       borderRadius: 2,
                       fontSize: 12,
-                      color: "#EDEAE4",
+                      color: "#E8EBF2",
                     }}
                     labelFormatter={() => ""}
                     formatter={(v: number) => [full(v), "Views"]}
@@ -374,18 +374,18 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
                   <YAxis
                     domain={[0, 100]}
                     tickFormatter={(v: number) => `${Math.round(v)}%`}
-                    tick={{ fill: "#8A8780", fontSize: 11 }}
+                    tick={{ fill: "#8B93A5", fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}
                     width={44}
                   />
                   <Tooltip
                     contentStyle={{
-                      background: "#17171A",
+                      background: "#141925",
                       border: "1px solid rgba(255,255,255,0.07)",
                       borderRadius: 2,
                       fontSize: 12,
-                      color: "#EDEAE4",
+                      color: "#E8EBF2",
                     }}
                     labelFormatter={() => ""}
                     formatter={(v: number) => [`${v.toFixed(1)}%`, "Avg. view %"]}
@@ -393,7 +393,7 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
                   <Area
                     type="monotone"
                     dataKey="pct"
-                    stroke="#8A8780"
+                    stroke="#8B93A5"
                     strokeWidth={1.5}
                     fillOpacity={0}
                   />
@@ -464,7 +464,7 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
 }
 
 const fieldCls =
-  "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50";
+  "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-lg px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50";
 
 function AddChannelForm({ onClose }: { onClose: () => void }) {
   const [color, setColor] = useState(COLOR_CHOICES[0]!);
@@ -502,7 +502,7 @@ function AddChannelForm({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:items-center">
-      <form className="hair bg-surface w-full max-w-[520px]" onSubmit={(e) => void submit(e)}>
+      <form className="card w-full max-w-[520px]" onSubmit={(e) => void submit(e)}>
         <div className="hair-b px-5 py-4">
           <Label>New channel</Label>
           <h2 className="display mt-1.5 text-xl font-semibold">Add channel</h2>
@@ -576,7 +576,7 @@ function AddChannelForm({ onClose }: { onClose: () => void }) {
                   onClick={() => setColor(c)}
                   aria-label={`Accent ${c}`}
                   className={cn(
-                    "transition-editorial h-6 w-6 rounded-[2px]",
+                    "transition-editorial h-6 w-6 rounded-lg",
                     color === c ? "outline outline-2 outline-offset-2 outline-[var(--lime)]" : "",
                   )}
                   style={{ background: c }}
@@ -601,7 +601,7 @@ function AddChannelForm({ onClose }: { onClose: () => void }) {
             <button
               type="submit"
               disabled={addChannel.isPending}
-              className="bg-lime text-background transition-editorial px-3.5 py-2 text-[13px] font-medium hover:opacity-85 disabled:opacity-50"
+              className="bg-lime text-white rounded-lg transition-editorial px-3.5 py-2 text-[13px] font-medium hover:opacity-85 disabled:opacity-50"
             >
               Add channel
             </button>
@@ -625,7 +625,7 @@ function ChannelAvatar({ channel }: { channel: Channel }) {
         alt={`${channel.name} channel avatar`}
         loading="lazy"
         onError={() => setFailed(true)}
-        className="h-8 w-8 shrink-0 rounded-[2px] object-cover"
+        className="h-8 w-8 shrink-0 rounded-lg object-cover"
       />
     );
   }

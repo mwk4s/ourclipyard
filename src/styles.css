@@ -5,22 +5,23 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Clipyard design system — dark studio / editorial.
- * Layered near-black neutrals, warm off-white text, single acid-lime accent.
- * All colors in oklch. Hairline borders, minimal radius.
+ * Clipyard design system — calm night.
+ * Deep navy-black surfaces, soft rounded cards, a serif for headings and a
+ * clean sans for everything else, one blue accent. (The accent token is still
+ * called "lime" so existing classes keep working.)
  */
 
 @theme inline {
-  --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-lg: 4px;
-  --radius-xl: 4px;
-  --radius-2xl: 4px;
-  --radius-3xl: 4px;
-  --radius-4xl: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+  --radius-3xl: 24px;
+  --radius-4xl: 28px;
 
-  --font-display: "Inter Tight", "Archivo", system-ui, sans-serif;
-  --font-sans: "Inter Tight", system-ui, sans-serif;
+  --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -58,37 +59,36 @@
 }
 
 :root {
-  --radius: 4px;
+  --radius: 12px;
 
-  /* #0B0B0C / #121214 / #17171A */
-  --background: oklch(0.145 0.002 285);
-  --surface: oklch(0.185 0.002 285);
-  --raised: oklch(0.215 0.003 285);
+  --background: #0a0d14;
+  --surface: #10141d;
+  --raised: #171c28;
 
-  /* #EDEAE4 warm off-white, #8A8780 muted */
-  --foreground: oklch(0.933 0.008 85);
-  --muted-foreground: oklch(0.61 0.007 85);
+  --foreground: #e8ebf2;
+  --muted-foreground: #8b93a5;
 
-  --card: oklch(0.185 0.002 285);
-  --card-foreground: oklch(0.933 0.008 85);
-  --popover: oklch(0.215 0.003 285);
-  --popover-foreground: oklch(0.933 0.008 85);
+  --card: #10141d;
+  --card-foreground: #e8ebf2;
+  --popover: #141925;
+  --popover-foreground: #e8ebf2;
 
-  /* #D6FF3F acid lime */
-  --lime: oklch(0.945 0.212 116);
-  --danger: oklch(0.594 0.199 21.5);
+  /* The single accent: calm blue. */
+  --lime: #5b8def;
+  --accent-soft: rgb(91 141 239 / 14%);
+  --danger: #ef6b6b;
 
-  --primary: oklch(0.945 0.212 116);
-  --primary-foreground: oklch(0.145 0.002 285);
-  --secondary: oklch(0.215 0.003 285);
-  --secondary-foreground: oklch(0.933 0.008 85);
-  --muted: oklch(0.215 0.003 285);
-  --accent: oklch(0.245 0.003 285);
-  --accent-foreground: oklch(0.933 0.008 85);
+  --primary: #5b8def;
+  --primary-foreground: #ffffff;
+  --secondary: #171c28;
+  --secondary-foreground: #e8ebf2;
+  --muted: #171c28;
+  --accent: #1b2130;
+  --accent-foreground: #e8ebf2;
 
-  --border: oklch(1 0 0 / 7%);
-  --input: oklch(1 0 0 / 10%);
-  --ring: oklch(0.945 0.212 116 / 45%);
+  --border: rgb(255 255 255 / 8%);
+  --input: rgb(255 255 255 / 10%);
+  --ring: rgb(91 141 239 / 45%);
 }
 
 @layer base {
@@ -105,12 +105,12 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
-    font-feature-settings: "ss01", "cv11";
+    font-feature-settings: "cv11";
   }
 
   ::selection {
     background: var(--lime);
-    color: var(--background);
+    color: #ffffff;
   }
 
   ::-webkit-scrollbar {
@@ -131,27 +131,27 @@
   }
 }
 
-/* Tiny uppercase metadata label */
+/* Small muted label (sentence case) */
 @utility label-xs {
-  font-size: 11px;
-  line-height: 1.1;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  line-height: 1.3;
   color: var(--muted-foreground);
   font-weight: 500;
 }
 
-/* Big condensed numerals */
+/* Numbers: clean sans, tabular */
 @utility num {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 600;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
 }
 
+/* Headings: the serif */
 @utility display {
   font-family: var(--font-display);
-  letter-spacing: -0.03em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
 }
 
 @utility hair-t {
@@ -164,6 +164,24 @@
 
 @utility hair {
   border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+/* Soft rounded panel */
+@utility card {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background-color: var(--surface);
+}
+
+/* Dusk mountains at the top of every page, fading into the background. */
+@utility hero-art {
+  background-image: url("/hero.svg");
+  background-size: cover;
+  background-position: 70% 40%;
+  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 35%, transparent 100%);
+  opacity: 0.85;
 }
 
 @utility transition-editorial {

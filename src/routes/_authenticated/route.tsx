@@ -20,9 +20,7 @@ export const Route = createFileRoute("/_authenticated")({
 function AuthPending() {
   return (
     <div className="flex min-h-screen items-center justify-center px-6">
-      <div className="text-muted-foreground text-[11px] tracking-[0.18em] uppercase">
-        Checking session
-      </div>
+      <div className="text-muted-foreground text-[13px]">Checking session…</div>
     </div>
   );
 }
@@ -31,11 +29,13 @@ function AuthenticatedLayout() {
   return (
     <ChannelScopeProvider>
       <CommandPaletteProvider>
-        <div className="min-h-screen w-full">
+        <div className="relative min-h-screen w-full overflow-x-hidden">
+          {/* Dusk mountains behind the top of every page, fading into the background. */}
+          <div aria-hidden className="hero-art pointer-events-none absolute inset-x-0 top-0 h-[340px]" />
           <AppSidebar />
           <MobileBar />
-          <main className="px-4 pt-20 pb-24 sm:px-6 lg:ml-[220px] lg:px-10 lg:pt-10 lg:pb-20">
-            <div className="mx-auto max-w-[1240px]">
+          <main className="relative px-4 pt-24 pb-28 sm:px-6 lg:ml-[240px] lg:px-12 lg:pt-16 lg:pb-20">
+            <div className="mx-auto max-w-[1180px]">
               <Outlet />
             </div>
           </main>

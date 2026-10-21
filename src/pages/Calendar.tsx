@@ -68,10 +68,14 @@ function EventChip({
   return (
     <div
       title={`${channel.handle} — ${event.title} (${shortDate(event.date)}) · drag to reschedule`}
-      className={cn("truncate px-1.5 py-[3px] text-[10.5px] leading-tight", dragging && "shadow-lg")}
-      style={{ background: `${channel.color}1a`, borderLeft: `2px solid ${channel.color}` }}
+      className={cn(
+        "flex items-center gap-1.5 truncate rounded-md px-1.5 py-[3px] text-[11px] leading-tight",
+        dragging && "shadow-lg",
+      )}
+      style={{ background: `${channel.color}24` }}
     >
-      {expanded ? event.title : channel.handle.replace("@", "")}
+      <ChannelDot color={channel.color} size={5} />
+      <span className="truncate">{expanded ? event.title : channel.handle.replace("@", "")}</span>
     </div>
   );
 }
@@ -242,7 +246,7 @@ export function CalendarPage() {
             <button
               type="button"
               onClick={() => setPlanOpen(true)}
-              className="bg-lime text-background transition-editorial px-3.5 py-2 text-[13px] font-medium tracking-tight hover:opacity-85"
+              className="bg-lime text-white rounded-lg transition-editorial px-3.5 py-2 text-[13px] font-medium tracking-tight hover:opacity-85"
             >
               Plan the week
             </button>
@@ -253,8 +257,8 @@ export function CalendarPage() {
                   type="button"
                   onClick={() => setView(v)}
                   className={cn(
-                    "transition-editorial px-3 py-1.5 text-[12px] tracking-[0.12em] uppercase",
-                    view === v ? "bg-lime text-background" : "text-muted-foreground hover:text-foreground",
+                    "transition-editorial px-3 py-1.5 text-[12px]",
+                    view === v ? "bg-lime text-white rounded-lg" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {v}

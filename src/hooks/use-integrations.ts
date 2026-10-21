@@ -7,8 +7,6 @@ import {
   startTikTokOAuth,
   syncTikTokNow,
 } from "@/lib/tiktok.functions";
-import { addCompetitor, syncCompetitorsNow } from "@/lib/competitors.functions";
-import { fetchCompetitors, removeCompetitor } from "@/lib/db";
 import { workspaceKey } from "@/hooks/use-workspace";
 
 export function useIntegrationStatus() {
@@ -57,39 +55,5 @@ export function useDisconnectTikTok() {
       void qc.invalidateQueries({ queryKey: tiktokConnectionsKey });
       void qc.invalidateQueries({ queryKey: workspaceKey });
     },
-  });
-}
-
-// ── Competitors ─────────────────────────────────────────────────────────────
-
-export const competitorsKey = ["competitors"] as const;
-
-export function useCompetitors() {
-  return useQuery({ queryKey: competitorsKey, queryFn: fetchCompetitors, staleTime: 60_000 });
-}
-
-export function useAddCompetitor() {
-  const add = useServerFn(addCompetitor);
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (vars: { channelId: string; input: string }) => add({ data: vars }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: competitorsKey }),
-  });
-}
-
-export function useSyncCompetitors() {
-  const sync = useServerFn(syncCompetitorsNow);
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (channelId: string) => sync({ data: { channelId } }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: competitorsKey }),
-  });
-}
-
-export function useRemoveCompetitor() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => removeCompetitor(id),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: competitorsKey }),
   });
 }

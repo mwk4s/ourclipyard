@@ -7,7 +7,7 @@ export const Route = createFileRoute("/_authenticated/insights")({
       { title: "Insights — Clipyard" },
       {
         name: "description",
-        content: "Clip leaderboard, cross-platform comparison, hook library and competitor watch.",
+        content: "Clip leaderboard, cross-platform comparison and hook library.",
       },
     ],
   }),

@@ -164,6 +164,51 @@ export const disconnectYoutube = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export type RefreshResult =
+  | { ok: true; mode: "analytics" | "public"; videos: number }
+  | { ok: false; error: string };
+
+/**
+ * The dashboard's Refresh button: full analytics when the channel is signed in
+ * with Google, otherwise public numbers via the YouTube API key.
+ */
+export const refreshYouTube = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => channelInput.parse(data))
+  .handler(async ({ data, context }): Promise<RefreshResult> => {
+    const { data: channel } = await context.supabase
+      .from("channels")
+      .select("id")
+      .eq("id", data.channelId)
+      .maybeSingle();
+    if (!channel) return { ok: false, error: "You do not have access to that channel." };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: connection } = await supabaseAdmin
+      .from("youtube_connections")
+      .select("refresh_token")
+      .eq("channel_id", data.channelId)
+      .maybeSingle();
+
+    if (connection?.refresh_token) {
+      const { syncChannel } = await import("@/lib/youtube-sync.server");
+      const result = await syncChannel(data.channelId, 30);
+      if (result.ok) {
+        await supabaseAdmin
+          .from("channels")
+          .update({ youtube_refreshed_at: new Date().toISOString() })
+          .eq("id", data.channelId);
+        return { ok: true, mode: "analytics", videos: result.videos ?? 0 };
+      }
+      // Fall through to public numbers when the Google sign-in has a problem.
+    }
+
+    const { refreshYouTubePublic } = await import("@/lib/youtube-public.server");
+    const result = await refreshYouTubePublic(data.channelId);
+    if (!result.ok) return { ok: false, error: result.error ?? "Refresh failed." };
+    return { ok: true, mode: "public", videos: result.videos ?? 0 };
+  });
+
 /** Runs an on-demand analytics sync for one channel. */
 export const syncChannelAnalytics = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

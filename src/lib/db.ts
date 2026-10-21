@@ -13,8 +13,6 @@ export type ClipRow = TableRow<"clips">;
 export type StatRow = TableRow<"channel_stats">;
 export type TikTokAccountRow = TableRow<"tiktok_accounts">;
 export type TikTokPostRow = TableRow<"tiktok_posts">;
-export type CompetitorRow = TableRow<"competitors">;
-export type CompetitorVideoRow = TableRow<"competitor_videos">;
 export type ColumnId = Database["public"]["Enums"]["topic_status"];
 export type TopicSource = Database["public"]["Enums"]["topic_source"];
 
@@ -67,6 +65,10 @@ export interface Channel {
   avgViewPctHistory: number[];
   avatarUrl?: string;
   tiktok: TikTokAccount | null;
+  /** Lifetime views from the latest refresh (0 until the first one). */
+  totalViews: number;
+  videoCount: number;
+  youtubeRefreshedAt: string | null;
 }
 
 export interface Topic {
@@ -229,6 +231,9 @@ function toChannel(
   const thisWeek = weekStart(0);
   const lastWeek = weekStart(-1);
   const name = row.handle.replace(/^@/, "");
+  const latest = [...stats]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .find((s) => Number(s.total_views ?? 0) > 0 || Number(s.video_count) > 0);
 
   return {
     id: row.id,
@@ -251,6 +256,9 @@ function toChannel(
     avgViewPctHistory: avgViewPct.slice(-30),
     ...(KNOWN_AVATARS[row.handle] ? { avatarUrl: KNOWN_AVATARS[row.handle]! } : {}),
     tiktok,
+    totalViews: Number(latest?.total_views ?? 0),
+    videoCount: Number(latest?.video_count ?? 0),
+    youtubeRefreshedAt: row.youtube_refreshed_at ?? null,
   };
 }
 
@@ -742,75 +750,4 @@ export async function deleteTikTokPost(postId: string): Promise<void> {
 /** Links an already-synced YouTube clip to the topic it came from. */
 export async function linkClipToTopic(youtubeVideoId: string, topicId: string): Promise<void> {
   await supabase.from("clips").update({ topic_id: topicId }).eq("youtube_video_id", youtubeVideoId);
-}
-
-// ── Competitors ─────────────────────────────────────────────────────────────
-
-export interface CompetitorVideo {
-  id: string;
-  competitorId: string;
-  channelId: string;
-  youtubeVideoId: string;
-  title: string;
-  publishedAt: string | null;
-  views: number;
-  likes: number;
-  comments: number;
-  durationSeconds: number;
-  updatedAt: string;
-}
-
-export interface Competitor {
-  id: string;
-  channelId: string;
-  youtubeChannelId: string;
-  title: string;
-  handle: string;
-  thumbnailUrl: string | null;
-  subscribers: number;
-  lastSyncedAt: string | null;
-  syncError: string | null;
-}
-
-export async function fetchCompetitors(): Promise<{ competitors: Competitor[]; videos: CompetitorVideo[] }> {
-  const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
-  const [competitorsRes, videosRes] = await Promise.all([
-    supabase.from("competitors").select("*").order("created_at", { ascending: true }),
-    supabase
-      .from("competitor_videos")
-      .select("*")
-      .gte("published_at", since)
-      .order("published_at", { ascending: false }),
-  ]);
-  return {
-    competitors: soft(competitorsRes).map((row) => ({
-      id: row.id,
-      channelId: row.channel_id,
-      youtubeChannelId: row.youtube_channel_id,
-      title: row.title,
-      handle: row.handle,
-      thumbnailUrl: row.thumbnail_url,
-      subscribers: Number(row.subscribers),
-      lastSyncedAt: row.last_synced_at,
-      syncError: row.sync_error,
-    })),
-    videos: soft(videosRes).map((row) => ({
-      id: row.id,
-      competitorId: row.competitor_id,
-      channelId: row.channel_id,
-      youtubeVideoId: row.youtube_video_id,
-      title: row.title,
-      publishedAt: row.published_at,
-      views: Number(row.views),
-      likes: Number(row.likes),
-      comments: Number(row.comments),
-      durationSeconds: row.duration_seconds,
-      updatedAt: row.updated_at,
-    })),
-  };
-}
-
-export async function removeCompetitor(id: string): Promise<void> {
-  const { error } = await supabase.from("competitors").delete().eq("id", id);
-  if (error) throw new Error(error.message);
 }
