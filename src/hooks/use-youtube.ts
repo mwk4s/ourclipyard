@@ -23,6 +23,28 @@ export function useRefreshYouTube() {
   });
 }
 
+/** Refreshes several channels in sequence (each: analytics if signed in, else public numbers). */
+export function useRefreshAllYouTube() {
+  const refresh = useServerFn(refreshYouTube);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (channelIds: string[]): Promise<{ refreshed: number; failed: number }> => {
+      let refreshed = 0;
+      let failed = 0;
+      for (const channelId of channelIds) {
+        const result = await refresh({ data: { channelId } });
+        if (result.ok) refreshed += 1;
+        else failed += 1;
+      }
+      return { refreshed, failed };
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+      void queryClient.invalidateQueries({ queryKey: ["youtube-connections"] });
+    },
+  });
+}
+
 /** Saves a channel's YouTube link, for channels whose @handle YouTube doesn't know. */
 export function useSaveYouTubeLink() {
   const save = useServerFn(saveYouTubeLink);

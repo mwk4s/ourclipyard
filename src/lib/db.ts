@@ -602,6 +602,13 @@ export async function insertChannel(input: NewChannelInput): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+/** Deletes a channel; its topics, clips, stats and connections go with it (ON DELETE CASCADE). */
+export async function deleteChannel(channelId: string): Promise<void> {
+  const { data, error } = await supabase.from("channels").delete().eq("id", channelId).select("id");
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error("That channel could not be deleted.");
+}
+
 // ── Topic comments ──────────────────────────────────────────────────────────
 
 export interface TopicComment {

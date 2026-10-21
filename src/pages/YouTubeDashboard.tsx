@@ -8,12 +8,17 @@ import {
   StatTile,
   Thumb,
   buttonPrimary,
-  buttonSecondary,
   percentChange,
 } from "@/components/ui-kit";
-import { ChannelPicker, SetupSteps, TrendChart, usePickedChannel } from "@/components/DashboardParts";
+import {
+  ChannelPicker,
+  SetupSteps,
+  TrendChart,
+  YouTubeLinkFix,
+  usePickedChannel,
+} from "@/components/DashboardParts";
 import { useWorkspace } from "@/hooks/use-workspace";
-import { relativeTime, useConnectionFor, useRefreshYouTube, useSaveYouTubeLink } from "@/hooks/use-youtube";
+import { relativeTime, useConnectionFor, useRefreshYouTube } from "@/hooks/use-youtube";
 import { useIntegrationStatus } from "@/hooks/use-integrations";
 import { viewsAfter } from "@/lib/early-views";
 import { compact, full, shortDate } from "@/lib/format";
@@ -21,39 +26,6 @@ import { youtubeThumbnail, youtubeWatchUrl } from "@/lib/links";
 import { cn } from "@/lib/utils";
 
 type Sort = "newest" | "views";
-
-/** Shown when YouTube doesn't know the channel's @handle: paste the real link once. */
-function LinkFix({ channelId, onSaved }: { channelId: string; onSaved: () => void }) {
-  const save = useSaveYouTubeLink();
-  const [url, setUrl] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    const result = await save.mutateAsync({ channelId, url });
-    if (!result.ok) return setError(result.error);
-    setUrl("");
-    onSaved();
-  }
-
-  return (
-    <form onSubmit={(e) => void submit(e)} className="-mt-4 mb-8 flex max-w-[560px] flex-col gap-2 sm:flex-row">
-      <input
-        value={url}
-        onChange={(e) => setUrl(e.target.value)}
-        placeholder="youtube.com/@yourchannel"
-        inputMode="url"
-        aria-label="The channel's YouTube link"
-        className="hair bg-raised placeholder:text-muted-foreground min-w-0 flex-1 rounded-lg px-3 py-2 text-[14px] outline-none focus:border-[var(--lime)]/50"
-      />
-      <button type="submit" disabled={save.isPending || url.trim().length < 3} className={buttonSecondary}>
-        {save.isPending ? "Saving…" : "Save and refresh"}
-      </button>
-      {error ? <p className="text-danger text-[13px] sm:self-center">{error}</p> : null}
-    </form>
-  );
-}
 
 export function YouTubeDashboard() {
   const { data, isLoading } = useWorkspace();
@@ -128,7 +100,13 @@ export function YouTubeDashboard() {
           {result.notice ? <span className="text-danger block">{result.notice}</span> : null}
         </p>
       ) : null}
-      {needsLink && channelId ? <LinkFix channelId={channelId} onSaved={() => refresh.mutate(channelId)} /> : null}
+      {needsLink && channelId ? (
+        <YouTubeLinkFix
+          channelId={channelId}
+          onSaved={() => refresh.mutate(channelId)}
+          className="-mt-4 mb-8"
+        />
+      ) : null}
 
       {status && !fullNumbers ? (
         <div className="mb-10">

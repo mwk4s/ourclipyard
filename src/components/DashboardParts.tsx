@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ChannelDot } from "@/components/ui-kit";
+import { ChannelDot, buttonSecondary } from "@/components/ui-kit";
+import { useSaveYouTubeLink } from "@/hooks/use-youtube";
 import type { Channel } from "@/lib/db";
 import { compact, full, shortDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 const PICK_KEY = "clipyard.dashboard.channel.";
 
@@ -143,6 +145,47 @@ export function TrendChart({
         </AreaChart>
       </ResponsiveContainer>
     </div>
+  );
+}
+
+/** Shown when YouTube doesn't know a channel's @handle: paste the real link once. */
+export function YouTubeLinkFix({
+  channelId,
+  onSaved,
+  className,
+}: {
+  channelId: string;
+  onSaved: () => void;
+  className?: string;
+}) {
+  const save = useSaveYouTubeLink();
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const result = await save.mutateAsync({ channelId, url });
+    if (!result.ok) return setError(result.error);
+    setUrl("");
+    onSaved();
+  }
+
+  return (
+    <form onSubmit={(e) => void submit(e)} className={cn("flex max-w-[560px] flex-col gap-2 sm:flex-row", className)}>
+      <input
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+        placeholder="youtube.com/@yourchannel"
+        inputMode="url"
+        aria-label="The channel's YouTube link"
+        className="hair bg-raised placeholder:text-muted-foreground min-w-0 flex-1 rounded-lg px-3 py-2 text-[14px] outline-none focus:border-[var(--lime)]/50"
+      />
+      <button type="submit" disabled={save.isPending || url.trim().length < 3} className={buttonSecondary}>
+        {save.isPending ? "Saving…" : "Save and refresh"}
+      </button>
+      {error ? <p className="text-danger text-[13px] sm:self-center">{error}</p> : null}
+    </form>
   );
 }
 

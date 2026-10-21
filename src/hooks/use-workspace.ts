@@ -6,6 +6,7 @@ import {
   deleteTikTokPost,
   deleteTopic,
   fetchComments,
+  deleteChannel,
   fetchWorkspace,
   insertChannel,
   insertTikTokPost,
@@ -85,6 +86,10 @@ export function useAddTopics() {
 
 export function useAddChannel() {
   return useWorkspaceMutation((input: NewChannelInput) => insertChannel(input));
+}
+
+export function useDeleteChannel() {
+  return useWorkspaceMutation((channelId: string) => deleteChannel(channelId));
 }
 
 export function useSeedDemoData() {

@@ -3,7 +3,7 @@ import { useSearch } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { type Channel } from "@/lib/db";
-import { useAddChannel, useWorkspace } from "@/hooks/use-workspace";
+import { useAddChannel, useDeleteChannel, useWorkspace } from "@/hooks/use-workspace";
 import {
   ChannelDot,
   Chip,
@@ -16,8 +16,11 @@ import {
   Score,
   Sparkline,
   Thumb,
+  buttonSecondary,
 } from "@/components/ui-kit";
 import { TikTokBlock } from "@/components/TikTokBlock";
+import { YouTubeLinkFix } from "@/components/DashboardParts";
+import { useIntegrationStatus } from "@/hooks/use-integrations";
 import { youtubeThumbnail } from "@/lib/links";
 import { readDefaultWeeklyTarget } from "@/lib/preferences";
 import type { ChannelsSearch } from "@/lib/search-params";
@@ -27,8 +30,9 @@ import {
   relativeTime,
   useConnectionFor,
   useDisconnectYoutube,
+  useRefreshAllYouTube,
+  useRefreshYouTube,
   useStartYoutubeConnect,
-  useSyncAllChannels,
   useSyncChannel,
   useYoutubeConnections,
   youtubeConnectionsKey,
@@ -133,36 +137,73 @@ function ConnectFallback({ url }: { url: string | null }) {
 
 
 
+/** "refreshed 2h ago" for the no-sign-in Refresh. */
+function refreshedLabel(channel: Channel): string {
+  return channel.youtubeRefreshedAt
+    ? relativeTime(channel.youtubeRefreshedAt).replace(/^synced/, "refreshed")
+    : "Not refreshed yet";
+}
+
 function ConnectionBlock({ channel }: { channel: Channel }) {
   const connection = useConnectionFor(channel.id);
   const { connect, error, fallbackUrl, isPending } = useConnectFlow();
   const framed = useIsFramed();
   const sync = useSyncChannel();
   const disconnect = useDisconnectYoutube();
+  const refresh = useRefreshYouTube();
+  const { data: status } = useIntegrationStatus();
   const [confirming, setConfirming] = useState(false);
 
   const syncMessage = sync.data && !sync.data.ok ? sync.data.error : null;
 
   if (!connection?.isConnected) {
+    const result = refresh.data;
     return (
-      <div className="hair-b flex flex-wrap items-center gap-3 px-5 py-4">
-        <Label>YouTube</Label>
-        <span className="text-muted-foreground text-[12.5px]">Not connected</span>
-        <button
-          type="button"
-          onClick={() => void connect(channel.id)}
-          disabled={isPending}
-          className={textBtn}
-        >
-          {isPending ? "Opening…" : "Connect"}
-        </button>
-        {framed ? (
-          <span className="text-muted-foreground text-[12.5px]">
-            Opens in a new tab — Google sign-in can&apos;t run inside a preview frame.
-          </span>
+      <div className="hair-b px-5 py-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Label>YouTube</Label>
+          <span className="text-muted-foreground text-[12.5px]">{refreshedLabel(channel)}</span>
+          <button
+            type="button"
+            onClick={() => refresh.mutate(channel.id)}
+            disabled={refresh.isPending}
+            className={textBtn}
+          >
+            {refresh.isPending ? "Refreshing…" : "Refresh"}
+          </button>
+          {/* Google sign-in only adds watch time and retention, and only once it's set up. */}
+          {status?.youtubeOAuth ? (
+            <button
+              type="button"
+              onClick={() => void connect(channel.id)}
+              disabled={isPending}
+              className={textBtn}
+            >
+              {isPending ? "Opening…" : "Sign in with Google for full analytics"}
+            </button>
+          ) : null}
+          {framed && status?.youtubeOAuth ? (
+            <span className="text-muted-foreground text-[12.5px]">
+              Opens in a new tab — Google sign-in can&apos;t run inside a preview frame.
+            </span>
+          ) : null}
+          <ConnectFallback url={fallbackUrl} />
+          {error ? <span className="text-danger text-[12.5px]">{error}</span> : null}
+        </div>
+        {result && !result.ok ? (
+          <p className="text-danger mt-2 text-[12.5px]">{result.error}</p>
+        ) : result?.ok ? (
+          <p className="text-muted-foreground mt-2 text-[12.5px]">
+            Updated — {result.videos} recent videos read.
+          </p>
         ) : null}
-        <ConnectFallback url={fallbackUrl} />
-        {error ? <span className="text-danger text-[12.5px]">{error}</span> : null}
+        {result && !result.ok && result.error.includes("YouTube link") ? (
+          <YouTubeLinkFix
+            channelId={channel.id}
+            onSaved={() => refresh.mutate(channel.id)}
+            className="mt-3"
+          />
+        ) : null}
       </div>
     );
   }
@@ -458,7 +499,61 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
             </ul>
           </div>
         </div>
+
+        <DeleteChannelBlock channel={channel} onDeleted={onClose} />
       </div>
+    </div>
+  );
+}
+
+/** "Delete channel", with a second click to confirm. */
+function DeleteChannelBlock({ channel, onDeleted }: { channel: Channel; onDeleted: () => void }) {
+  const remove = useDeleteChannel();
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function confirmDelete() {
+    setError(null);
+    try {
+      await remove.mutateAsync(channel.id);
+      onDeleted();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete that channel.");
+    }
+  }
+
+  return (
+    <div className="hair-t px-5 py-6">
+      {confirming ? (
+        <div className="rounded-xl border border-[var(--danger)]/40 p-4">
+          <p className="text-[13.5px] leading-relaxed">
+            Delete <strong>{channel.handle}</strong> and everything in it — its topics, videos,
+            stats and TikTok tracking? This can&apos;t be undone.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void confirmDelete()}
+              disabled={remove.isPending}
+              className="bg-danger transition-editorial rounded-lg px-4 py-2 text-[13.5px] font-medium text-white hover:opacity-85 disabled:opacity-50"
+            >
+              {remove.isPending ? "Deleting…" : "Yes, delete it"}
+            </button>
+            <button type="button" onClick={() => setConfirming(false)} className={buttonSecondary}>
+              Cancel
+            </button>
+          </div>
+          {error ? <p className="text-danger mt-2 text-[12.5px]">{error}</p> : null}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setConfirming(true)}
+          className="text-danger transition-editorial text-[13px] hover:opacity-80"
+        >
+          Delete channel
+        </button>
+      )}
     </div>
   );
 }
@@ -588,7 +683,7 @@ function AddChannelForm({ onClose }: { onClose: () => void }) {
         </div>
         <div className="hair-t flex items-center justify-between gap-3 px-5 py-4">
           <span className="text-muted-foreground text-[12px]">
-            After adding it, press Connect on the row to pull its own YouTube numbers.
+            After adding it, press Refresh on the row to pull its YouTube numbers.
           </span>
           <div className="flex gap-2">
             <button
@@ -644,6 +739,8 @@ function RowStatus({ channel }: { channel: Channel }) {
   const { connect, error, fallbackUrl, isPending } = useConnectFlow();
   const framed = useIsFramed();
   const sync = useSyncChannel();
+  const refresh = useRefreshYouTube();
+  const { data: status } = useIntegrationStatus();
 
   if (connection?.isConnected) {
     const mismatch = !looksLikeSameChannel(channel.handle, connection.googleChannelTitle);
@@ -693,20 +790,38 @@ function RowStatus({ channel }: { channel: Channel }) {
     );
   }
 
+  const failed = refresh.data && !refresh.data.ok;
   return (
     <span className="flex flex-wrap items-center gap-2">
+      <span className="text-muted-foreground text-[11.5px]">{refreshedLabel(channel)}</span>
       <button
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          void connect(channel.id);
+          refresh.mutate(channel.id);
         }}
-        disabled={isPending}
+        disabled={refresh.isPending}
         className={textBtn}
       >
-        {isPending ? "Opening…" : "Connect"}
+        {refresh.isPending ? "Refreshing…" : "Refresh"}
       </button>
-      {framed ? (
+      {failed ? (
+        <span className="text-danger text-[11.5px]">Couldn&apos;t refresh — open the channel to see why</span>
+      ) : null}
+      {status?.youtubeOAuth ? (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            void connect(channel.id);
+          }}
+          disabled={isPending}
+          className={textBtn}
+        >
+          {isPending ? "Opening…" : "Connect"}
+        </button>
+      ) : null}
+      {framed && status?.youtubeOAuth ? (
         <span className="text-muted-foreground text-[11.5px]">
           Opens in a new tab — Google sign-in can&apos;t run inside a preview frame.
         </span>
@@ -737,7 +852,7 @@ export function ChannelsPage() {
   }, [search.add]);
   const open = channels.find((c) => c.id === openId) ?? null;
   const { data: connections } = useYoutubeConnections();
-  const refreshAll = useSyncAllChannels();
+  const refreshAll = useRefreshAllYouTube();
   const singleSync = useSyncChannel();
   const autoSynced = useRef<Set<string>>(new Set());
 
@@ -776,13 +891,13 @@ export function ChannelsPage() {
     <div>
       <PageHeader
         title="Channels"
-        meta={`${channels.length} channels · ${connectedCount} connected`}
+        meta={`${channels.length} channels${connectedCount > 0 ? ` · ${connectedCount} signed in with Google` : ""}`}
         actions={
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => refreshAll.mutate()}
-              disabled={refreshAll.isPending || connectedCount === 0}
+              onClick={() => refreshAll.mutate(channels.map((c) => c.id))}
+              disabled={refreshAll.isPending || channels.length === 0}
               className="hair hover:bg-surface transition-editorial px-4 py-2 text-[13px] disabled:opacity-50"
             >
               {refreshAll.isPending ? "Refreshing…" : "Refresh stats"}
@@ -809,6 +924,12 @@ export function ChannelsPage() {
         </p>
       )}
 
+      {refreshAll.data ? (
+        <p className="text-muted-foreground mb-4 text-[12.5px]">
+          Refreshed {refreshAll.data.refreshed} of {refreshAll.data.refreshed + refreshAll.data.failed} channels
+          {refreshAll.data.failed > 0 ? " — open the others to see what went wrong." : "."}
+        </p>
+      ) : null}
       {search.yt === "connected" ? (
         <p className="text-muted-foreground mb-4 text-[12.5px]">
           Connected to {search.channel ?? "your YouTube channel"} — stats are being pulled in.
