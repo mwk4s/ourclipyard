@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 /**
  * Daily cron target. Syncs every Google-connected channel (staggered so Google
  * is not hit in one burst), then refreshes the public numbers of every other
- * channel with the API key. Requires the shared cron secret.
+ * channel (API key, else the public video feed). Requires the shared cron secret.
  */
 export const Route = createFileRoute("/api/public/youtube/sync-all")({
   server: {
@@ -40,20 +40,18 @@ export const Route = createFileRoute("/api/public/youtube/sync-all")({
           else failed += 1;
         }
 
-        // Every other workspace channel gets its public numbers via the API key.
-        const { refreshYouTubePublic, youtubeApiKey } = await import("@/lib/youtube-public.server");
+        // Every other workspace channel gets its public numbers (API key, else the public feed).
+        const { refreshYouTubePublic } = await import("@/lib/youtube-public.server");
         let refreshed = 0;
-        if (youtubeApiKey()) {
-          const { data: channels } = await supabaseAdmin
-            .from("channels")
-            .select("id")
-            .not("workspace_id", "is", null);
-          for (const channel of channels ?? []) {
-            if (signedIn.has(channel.id)) continue;
-            const result = await refreshYouTubePublic(channel.id);
-            if (result.ok) refreshed += 1;
-            else failed += 1;
-          }
+        const { data: channels } = await supabaseAdmin
+          .from("channels")
+          .select("id")
+          .not("workspace_id", "is", null);
+        for (const channel of channels ?? []) {
+          if (signedIn.has(channel.id)) continue;
+          const result = await refreshYouTubePublic(channel.id);
+          if (result.ok) refreshed += 1;
+          else failed += 1;
         }
 
         return Response.json({ synced, refreshed, failed });

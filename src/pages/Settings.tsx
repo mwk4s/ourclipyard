@@ -167,7 +167,7 @@ export function SettingsPage() {
         </Row>
         <Row
           title="YouTube API key"
-          hint="One-click Refresh on the YouTube dashboard. Vercel: YOUTUBE_API_KEY"
+          hint="Optional: adds subscribers and total views to YouTube Refresh. Vercel: YOUTUBE_API_KEY"
         >
           <Status ok={status?.youtubeApiKey} />
         </Row>

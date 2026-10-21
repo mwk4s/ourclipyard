@@ -165,12 +165,12 @@ export const disconnectYoutube = createServerFn({ method: "POST" })
   });
 
 export type RefreshResult =
-  | { ok: true; mode: "analytics" | "public"; videos: number }
+  | { ok: true; mode: "analytics" | "public" | "feed"; videos: number; notice?: string }
   | { ok: false; error: string };
 
 /**
  * The dashboard's Refresh button: full analytics when the channel is signed in
- * with Google, otherwise public numbers via the YouTube API key.
+ * with Google, otherwise public numbers (API key) or the public video feed.
  */
 export const refreshYouTube = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -206,7 +206,31 @@ export const refreshYouTube = createServerFn({ method: "POST" })
     const { refreshYouTubePublic } = await import("@/lib/youtube-public.server");
     const result = await refreshYouTubePublic(data.channelId);
     if (!result.ok) return { ok: false, error: result.error ?? "Refresh failed." };
-    return { ok: true, mode: "public", videos: result.videos ?? 0 };
+    return {
+      ok: true,
+      mode: result.source === "feed" ? "feed" : "public",
+      videos: result.videos ?? 0,
+      ...(result.notice ? { notice: result.notice } : {}),
+    };
+  });
+
+const linkInput = z.object({ channelId: z.string().uuid(), url: z.string().trim().min(3).max(300) });
+
+/** Saves a channel's YouTube link (used when its @handle isn't found on YouTube). */
+export const saveYouTubeLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => linkInput.parse(data))
+  .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; error: string }> => {
+    if (!/(UC[\w-]{22})|@[\w.\-]{3,100}|youtube\.com\/(c|user)\//i.test(data.url)) {
+      return { ok: false, error: "That doesn't look like a YouTube channel link." };
+    }
+    const { data: updated, error } = await context.supabase
+      .from("channels")
+      .update({ channel_url: data.url, youtube_channel_id: null })
+      .eq("id", data.channelId)
+      .select("id");
+    if (error || !updated?.length) return { ok: false, error: "Could not save that link." };
+    return { ok: true };
   });
 
 /** Runs an on-demand analytics sync for one channel. */

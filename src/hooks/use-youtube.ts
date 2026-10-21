@@ -4,6 +4,7 @@ import {
   disconnectYoutube,
   listYoutubeConnections,
   refreshYouTube,
+  saveYouTubeLink,
   startYoutubeOAuth,
   syncChannelAnalytics,
   type ConnectionSummary,
@@ -19,6 +20,16 @@ export function useRefreshYouTube() {
       void queryClient.invalidateQueries({ queryKey: ["workspace"] });
       void queryClient.invalidateQueries({ queryKey: ["youtube-connections"] });
     },
+  });
+}
+
+/** Saves a channel's YouTube link, for channels whose @handle YouTube doesn't know. */
+export function useSaveYouTubeLink() {
+  const save = useServerFn(saveYouTubeLink);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { channelId: string; url: string }) => save({ data: vars }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["workspace"] }),
   });
 }
 

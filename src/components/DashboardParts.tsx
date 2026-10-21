@@ -146,45 +146,71 @@ export function TrendChart({
   );
 }
 
-/** Numbered setup steps inside a card. */
+/** Numbered setup steps inside a card; `collapsible` hides the steps behind "Show me how". */
 export function SetupSteps({
   title,
   intro,
   steps,
+  collapsible = false,
 }: {
   title: string;
   intro: string;
   steps: { text: string; href?: string; linkText?: string; code?: string }[];
+  collapsible?: boolean;
 }) {
+  const list = (
+    <ol className="mt-5 flex flex-col gap-3">
+      {steps.map((step, i) => (
+        <li key={step.text} className="flex gap-3 text-[14px] leading-relaxed">
+          <span className="bg-[var(--accent-soft)] text-lime grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold">
+            {i + 1}
+          </span>
+          <span>
+            {step.text}{" "}
+            {step.href ? (
+              <a
+                href={step.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-lime underline-offset-2 hover:underline"
+              >
+                {step.linkText ?? "Open"}
+              </a>
+            ) : null}
+            {step.code ? (
+              <code className="bg-raised ml-1 rounded-md px-1.5 py-0.5 text-[12.5px] break-all">{step.code}</code>
+            ) : null}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+
+  if (collapsible) {
+    return (
+      <details className="card group p-5 sm:p-6">
+        <summary className="flex cursor-pointer list-none flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4 [&::-webkit-details-marker]:hidden">
+          <span>
+            <span className="display block text-[22px] leading-tight">{title}</span>
+            <span className="text-muted-foreground mt-1.5 block max-w-[62ch] text-[13.5px] leading-relaxed">
+              {intro}
+            </span>
+          </span>
+          <span className="text-lime shrink-0 text-[13px] whitespace-nowrap sm:pt-1">
+            <span className="group-open:hidden">Show me how</span>
+            <span className="hidden group-open:inline">Hide</span>
+          </span>
+        </summary>
+        {list}
+      </details>
+    );
+  }
+
   return (
     <section className="card p-6 sm:p-7">
       <h2 className="display text-[28px] leading-tight">{title}</h2>
       <p className="text-muted-foreground mt-2 max-w-[62ch] text-[14px] leading-relaxed">{intro}</p>
-      <ol className="mt-5 flex flex-col gap-3">
-        {steps.map((step, i) => (
-          <li key={step.text} className="flex gap-3 text-[14px] leading-relaxed">
-            <span className="bg-[var(--accent-soft)] text-lime grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold">
-              {i + 1}
-            </span>
-            <span>
-              {step.text}{" "}
-              {step.href ? (
-                <a
-                  href={step.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-lime underline-offset-2 hover:underline"
-                >
-                  {step.linkText ?? "Open"}
-                </a>
-              ) : null}
-              {step.code ? (
-                <code className="bg-raised ml-1 rounded-md px-1.5 py-0.5 text-[12.5px] break-all">{step.code}</code>
-              ) : null}
-            </span>
-          </li>
-        ))}
-      </ol>
+      {list}
     </section>
   );
 }

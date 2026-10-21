@@ -8,11 +8,12 @@ import {
   StatTile,
   Thumb,
   buttonPrimary,
+  buttonSecondary,
   percentChange,
 } from "@/components/ui-kit";
 import { ChannelPicker, SetupSteps, TrendChart, usePickedChannel } from "@/components/DashboardParts";
 import { useWorkspace } from "@/hooks/use-workspace";
-import { relativeTime, useConnectionFor, useRefreshYouTube } from "@/hooks/use-youtube";
+import { relativeTime, useConnectionFor, useRefreshYouTube, useSaveYouTubeLink } from "@/hooks/use-youtube";
 import { useIntegrationStatus } from "@/hooks/use-integrations";
 import { viewsAfter } from "@/lib/early-views";
 import { compact, full, shortDate } from "@/lib/format";
@@ -21,15 +22,52 @@ import { cn } from "@/lib/utils";
 
 type Sort = "newest" | "views";
 
+/** Shown when YouTube doesn't know the channel's @handle: paste the real link once. */
+function LinkFix({ channelId, onSaved }: { channelId: string; onSaved: () => void }) {
+  const save = useSaveYouTubeLink();
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const result = await save.mutateAsync({ channelId, url });
+    if (!result.ok) return setError(result.error);
+    setUrl("");
+    onSaved();
+  }
+
+  return (
+    <form onSubmit={(e) => void submit(e)} className="-mt-4 mb-8 flex max-w-[560px] flex-col gap-2 sm:flex-row">
+      <input
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+        placeholder="youtube.com/@yourchannel"
+        inputMode="url"
+        aria-label="The channel's YouTube link"
+        className="hair bg-raised placeholder:text-muted-foreground min-w-0 flex-1 rounded-lg px-3 py-2 text-[14px] outline-none focus:border-[var(--lime)]/50"
+      />
+      <button type="submit" disabled={save.isPending || url.trim().length < 3} className={buttonSecondary}>
+        {save.isPending ? "Saving…" : "Save and refresh"}
+      </button>
+      {error ? <p className="text-danger text-[13px] sm:self-center">{error}</p> : null}
+    </form>
+  );
+}
+
 export function YouTubeDashboard() {
   const { data, isLoading } = useWorkspace();
   const channels = data.channels;
-  const [channelId, setChannelId] = usePickedChannel("youtube", channels);
+  const [channelId, pickChannel] = usePickedChannel("youtube", channels);
   const channel = channels.find((c) => c.id === channelId);
   const connection = useConnectionFor(channelId);
   const { data: status } = useIntegrationStatus();
   const refresh = useRefreshYouTube();
   const [sort, setSort] = useState<Sort>("newest");
+  const setChannelId = (id: string) => {
+    refresh.reset();
+    pickChannel(id);
+  };
 
   if (!isLoading && channels.length === 0) {
     return (
@@ -41,8 +79,12 @@ export function YouTubeDashboard() {
   }
 
   const signedIn = Boolean(connection?.isConnected);
-  const canRefresh = signedIn || Boolean(status?.youtubeApiKey);
+  // Without a key or sign-in, Refresh reads the public feed: no subscriber or total counts.
+  const fullNumbers = signedIn || Boolean(status?.youtubeApiKey);
+  const modeLabel = signedIn ? "full analytics" : status?.youtubeApiKey ? "public numbers" : "public video feed";
   const result = refresh.data;
+  const needsLink = Boolean(result && !result.ok && result.error.includes("YouTube link"));
+  const unknown = (value: number) => !fullNumbers && value === 0;
   const videos = data.clips
     .filter((c) => c.channelId === channelId)
     .sort((a, b) =>
@@ -59,7 +101,7 @@ export function YouTubeDashboard() {
         title="YouTube"
         meta={
           lastRefresh
-            ? `${relativeTime(lastRefresh).replace(/^synced/, "Refreshed")} · ${signedIn ? "full analytics" : "public numbers"}`
+            ? `${relativeTime(lastRefresh).replace(/^synced/, "Refreshed")} · ${modeLabel}`
             : "Pick a channel and press Refresh to pull its numbers."
         }
         actions={
@@ -68,7 +110,7 @@ export function YouTubeDashboard() {
             <button
               type="button"
               onClick={() => channelId && refresh.mutate(channelId)}
-              disabled={!channelId || refresh.isPending || !canRefresh}
+              disabled={!channelId || refresh.isPending}
               className={buttonPrimary}
             >
               {refresh.isPending ? "Refreshing…" : "Refresh"}
@@ -81,15 +123,19 @@ export function YouTubeDashboard() {
         <p className="text-danger -mt-6 mb-8 text-[13.5px]">{result.error}</p>
       ) : result?.ok ? (
         <p className="text-muted-foreground -mt-6 mb-8 text-[13.5px]">
-          Updated — {result.videos} recent videos read{result.mode === "public" ? " from public data" : ""}.
+          Updated — {result.videos} recent videos read
+          {result.mode === "feed" ? " from YouTube's public feed" : result.mode === "public" ? " from public data" : ""}.
+          {result.notice ? <span className="text-danger block">{result.notice}</span> : null}
         </p>
       ) : null}
+      {needsLink && channelId ? <LinkFix channelId={channelId} onSaved={() => refresh.mutate(channelId)} /> : null}
 
-      {status && !canRefresh ? (
+      {status && !fullNumbers ? (
         <div className="mb-10">
           <SetupSteps
-            title="Turn on Refresh"
-            intro="Refresh reads your channel's public numbers with a free YouTube API key — about 5 minutes, once. After that it's one click here, and the numbers also update by themselves every night."
+            collapsible
+            title="Want subscribers and total views too?"
+            intro="Refresh already works with no setup: it reads your latest 15 videos with views and likes from YouTube's public feed. Subscribers, total views and older videos need a free YouTube API key — about 3 minutes, once, no review."
             steps={[
               {
                 text: "Open Google Cloud's API library and enable “YouTube Data API v3”.",
@@ -111,29 +157,33 @@ export function YouTubeDashboard() {
       {channel ? (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {unknown(channel.subscribers) ? (
+              <StatTile label="Subscribers" value="—" deltaValue={null} note="Needs the API key" />
+            ) : (
+              <StatTile
+                label="Subscribers"
+                value={<AnimatedNumber value={channel.subscribers} />}
+                raw={channel.subscribers >= 1000 ? full(channel.subscribers) : undefined}
+                deltaValue={percentChange(channel.subscribers, channel.subscribersPrev)}
+                deltaLabel="vs 30 days ago"
+              />
+            )}
             <StatTile
-              label="Subscribers"
-              value={<AnimatedNumber value={channel.subscribers} />}
-              raw={channel.subscribers >= 1000 ? full(channel.subscribers) : undefined}
-              deltaValue={percentChange(channel.subscribers, channel.subscribersPrev)}
-              deltaLabel="vs 30 days ago"
-            />
-            <StatTile
-              label="Views, last 30 days"
+              label={fullNumbers ? "Views, last 30 days" : "Views gained, 30 days"}
               value={<AnimatedNumber value={channel.views30d} />}
               deltaValue={percentChange(channel.views30d, channel.views30dPrev)}
               deltaLabel="vs previous 30"
             />
             <StatTile
               label="Total views"
-              value={<AnimatedNumber value={channel.totalViews} />}
+              value={unknown(channel.totalViews) ? "—" : <AnimatedNumber value={channel.totalViews} />}
               raw={channel.totalViews >= 1000 ? full(channel.totalViews) : undefined}
               deltaValue={null}
-              note="All time"
+              note={unknown(channel.totalViews) ? "Needs the API key" : "All time"}
             />
             <StatTile
               label="Videos"
-              value={<AnimatedNumber value={channel.videoCount} format={String} />}
+              value={unknown(channel.videoCount) ? "—" : <AnimatedNumber value={channel.videoCount} format={String} />}
               deltaValue={null}
               note={`${channel.postedThisWeek} posted this week`}
             />
@@ -143,7 +193,12 @@ export function YouTubeDashboard() {
             <section className="card p-5 sm:p-6">
               <SectionTitle aside="Last 30 days">Views per day</SectionTitle>
               <TrendChart values={channel.history} unit="views" />
-              {!hasDaily && !signedIn ? (
+              {!fullNumbers ? (
+                <p className="text-muted-foreground mt-3 text-[12.5px]">
+                  Without an API key this counts the views your latest 15 videos gained each day. It
+                  fills in from the second day of refreshing.
+                </p>
+              ) : !hasDaily && !signedIn ? (
                 <p className="text-muted-foreground mt-3 text-[12.5px]">
                   Daily views appear from the second day of refreshing (they're the change in total
                   views since the day before).
@@ -230,7 +285,9 @@ export function YouTubeDashboard() {
                             {dayOne === null ? "—" : `≈${compact(dayOne)}`}
                           </td>
                           <td className="num px-4 py-3 text-[14px]">{compact(v.likes)}</td>
-                          <td className="num px-4 py-3 text-[14px]">{compact(v.comments)}</td>
+                          <td className="num px-4 py-3 text-[14px]">
+                            {unknown(v.comments) ? "—" : compact(v.comments)}
+                          </td>
                           <td className="num px-4 py-3 text-[14px]">
                             {engagement === null ? "—" : `${engagement.toFixed(1)}%`}
                           </td>
