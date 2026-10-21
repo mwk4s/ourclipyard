@@ -12,6 +12,7 @@ import {
 } from "@/components/ui-kit";
 import {
   ChannelPicker,
+  NoChannelsYet,
   SetupSteps,
   TrendChart,
   YouTubeLinkFix,
@@ -29,7 +30,7 @@ type Sort = "newest" | "views";
 
 export function YouTubeDashboard() {
   const { data, isLoading } = useWorkspace();
-  const channels = data.channels;
+  const channels = data.channels.filter((c) => c.platform === "youtube");
   const [channelId, pickChannel] = usePickedChannel("youtube", channels);
   const channel = channels.find((c) => c.id === channelId);
   const connection = useConnectionFor(channelId);
@@ -45,7 +46,11 @@ export function YouTubeDashboard() {
     return (
       <div>
         <PageHeader title="YouTube" meta="Live numbers for one channel at a time." />
-        <EmptyWorkspace />
+        {data.channels.length === 0 ? (
+          <EmptyWorkspace />
+        ) : (
+          <NoChannelsYet platform="youtube" />
+        )}
       </div>
     );
   }

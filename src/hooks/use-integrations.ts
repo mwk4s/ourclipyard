@@ -7,6 +7,7 @@ import {
   startTikTokOAuth,
   syncTikTokNow,
 } from "@/lib/tiktok.functions";
+import { refreshYouTube } from "@/lib/youtube.functions";
 import { workspaceKey } from "@/hooks/use-workspace";
 
 export function useIntegrationStatus() {
@@ -43,6 +44,37 @@ export function useSyncTikTok() {
   return useMutation({
     mutationFn: (channelId: string) => sync({ data: { channelId } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: workspaceKey }),
+  });
+}
+
+/**
+ * "Refresh stats" on the Channels page: every YouTube channel, then every TikTok
+ * account that is connected (TikTok accounts tracked by hand have nothing to read).
+ */
+export function useRefreshAllChannels() {
+  const refreshYouTubeChannel = useServerFn(refreshYouTube);
+  const syncTikTokAccount = useServerFn(syncTikTokNow);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (ids: { youtube: string[]; tiktok: string[] }) => {
+      let refreshed = 0;
+      let failed = 0;
+      for (const channelId of ids.youtube) {
+        const result = await refreshYouTubeChannel({ data: { channelId } });
+        if (result.ok) refreshed += 1;
+        else failed += 1;
+      }
+      for (const channelId of ids.tiktok) {
+        const result = await syncTikTokAccount({ data: { channelId } });
+        if (result.ok) refreshed += 1;
+        else failed += 1;
+      }
+      return { refreshed, failed };
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: workspaceKey });
+      void qc.invalidateQueries({ queryKey: ["youtube-connections"] });
+    },
   });
 }
 

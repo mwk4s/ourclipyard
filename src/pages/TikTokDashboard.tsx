@@ -9,7 +9,13 @@ import {
   buttonPrimary,
   percentChange,
 } from "@/components/ui-kit";
-import { ChannelPicker, SetupSteps, TrendChart, usePickedChannel } from "@/components/DashboardParts";
+import {
+  ChannelPicker,
+  NoChannelsYet,
+  SetupSteps,
+  TrendChart,
+  usePickedChannel,
+} from "@/components/DashboardParts";
 import { TikTokBlock } from "@/components/TikTokBlock";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { relativeTime } from "@/hooks/use-youtube";
@@ -26,8 +32,8 @@ const CALLBACK_URL = "https://ourclipyard.space/api/public/tiktok/callback";
 
 export function TikTokDashboard() {
   const { data, isLoading } = useWorkspace();
-  const channels = data.channels;
-  const [channelId, setChannelId] = usePickedChannel("tiktok", channels);
+  const channels = data.channels.filter((c) => c.platform === "tiktok");
+  const [channelId, pickChannel] = usePickedChannel("tiktok", channels);
   const channel = channels.find((c) => c.id === channelId);
   const { data: status } = useIntegrationStatus();
   const { data: connected } = useTikTokConnections();
@@ -35,12 +41,17 @@ export function TikTokDashboard() {
   const startConnect = useStartTikTokConnect();
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
   const [connectUrl, setConnectUrl] = useState<string | null>(null);
+  const setChannelId = (id: string) => {
+    setNotice(null);
+    setConnectUrl(null);
+    pickChannel(id);
+  };
 
   if (!isLoading && channels.length === 0) {
     return (
       <div>
-        <PageHeader title="TikTok" meta="Followers and post numbers for one channel at a time." />
-        <EmptyWorkspace />
+        <PageHeader title="TikTok" meta="Followers and post numbers for one account at a time." />
+        {data.channels.length === 0 ? <EmptyWorkspace /> : <NoChannelsYet platform="tiktok" />}
       </div>
     );
   }
@@ -76,11 +87,17 @@ export function TikTokDashboard() {
       <PageHeader
         title="TikTok"
         meta={
-          account
-            ? `@${account.handle.replace(/^@/, "")} · ${
-                isApi ? relativeTime(account.lastSyncedAt).replace(/^synced/, "refreshed") : "numbers typed in by hand"
+          channel
+            ? `${channel.handle} · ${
+                isApi
+                  ? account?.lastSyncedAt
+                    ? relativeTime(account.lastSyncedAt).replace(/^synced/, "refreshed")
+                    : "not refreshed yet"
+                  : status?.tiktok
+                    ? "press Connect TikTok to read its numbers"
+                    : "numbers typed in by hand"
               }`
-            : "Connect a TikTok account to this channel to see its numbers."
+            : "Followers and post numbers for one account at a time."
         }
         actions={
           <>

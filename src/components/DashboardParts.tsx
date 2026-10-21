@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ChannelDot, buttonSecondary } from "@/components/ui-kit";
+import { Link } from "@tanstack/react-router";
+import { ChannelDot, buttonPrimary, buttonSecondary } from "@/components/ui-kit";
 import { useSaveYouTubeLink } from "@/hooks/use-youtube";
 import type { Channel } from "@/lib/db";
 import { compact, full, shortDate } from "@/lib/format";
@@ -145,6 +146,26 @@ export function TrendChart({
         </AreaChart>
       </ResponsiveContainer>
     </div>
+  );
+}
+
+/** A dashboard with no channels of its platform yet: one button to add the first. */
+export function NoChannelsYet({ platform }: { platform: Channel["platform"] }) {
+  const tiktok = platform === "tiktok";
+  return (
+    <section className="card p-6 sm:p-7">
+      <h2 className="display text-[28px] leading-tight">
+        {tiktok ? "No TikTok accounts yet" : "No YouTube channels yet"}
+      </h2>
+      <p className="text-muted-foreground mt-2 max-w-[62ch] text-[14px] leading-relaxed">
+        {tiktok
+          ? "Add your TikTok account as its own channel. It gets its own page, numbers and ideas, separate from YouTube."
+          : "Add your YouTube channel as its own channel. It gets its own page, numbers and ideas, separate from TikTok."}
+      </p>
+      <Link to="/channels" search={{ add: platform }} className={cn(buttonPrimary, "mt-5")}>
+        {tiktok ? "Add a TikTok account" : "Add a YouTube channel"}
+      </Link>
+    </section>
   );
 }
 

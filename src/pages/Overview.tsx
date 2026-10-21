@@ -58,24 +58,31 @@ export function OverviewPage() {
     );
   }
 
-  const days = activeChannels[0]?.history.length ?? 30;
+  // Each channel is one platform: YouTube channels bring subscribers and daily views,
+  // TikTok accounts bring followers and per-post views.
+  const ytChannels = activeChannels.filter((c) => c.platform === "youtube");
+  const ttChannels = activeChannels.filter((c) => c.platform === "tiktok");
+  const tiktokOnly = ytChannels.length === 0 && ttChannels.length > 0;
+  const days = ytChannels[0]?.history.length ?? 30;
   const data = Array.from({ length: days }, (_, i) => {
     const dt = new Date();
     dt.setDate(dt.getDate() - (days - 1 - i));
     return {
       day: i + 1,
       date: dt.toISOString().slice(0, 10),
-      views: activeChannels.reduce((sum, c) => sum + (c.history[i] ?? 0), 0),
+      views: ytChannels.reduce((sum, c) => sum + (c.history[i] ?? 0), 0),
     };
   });
-  const ytSubs = activeChannels.reduce((s, c) => s + c.subscribers, 0);
-  const ytSubsPrev = activeChannels.reduce((s, c) => s + c.subscribersPrev, 0);
-  const ttFollowers = activeChannels.reduce((s, c) => s + (c.tiktok?.followers ?? 0), 0);
-  const ttFollowersPrev = activeChannels.reduce((s, c) => s + (c.tiktok?.followersHistory[0] ?? 0), 0);
+  const ytSubs = ytChannels.reduce((s, c) => s + c.audienceCount, 0);
+  const ttFollowers = ttChannels.reduce((s, c) => s + c.audienceCount, 0);
   const audience = ytSubs + ttFollowers;
-  const audiencePrev = ytSubsPrev + ttFollowersPrev;
-  const views30d = activeChannels.reduce((s, c) => s + c.views30d, 0);
-  const views30dPrev = activeChannels.reduce((s, c) => s + c.views30dPrev, 0);
+  const audiencePrev = activeChannels.reduce((s, c) => s + c.audienceCountPrev, 0);
+  const views30d = ytChannels.reduce((s, c) => s + c.views30d, 0);
+  const views30dPrev = ytChannels.reduce((s, c) => s + c.views30dPrev, 0);
+  const ttIds = new Set(ttChannels.map((c) => c.id));
+  const ttPostViews = workspace.tiktokPosts
+    .filter((p) => ttIds.has(p.channelId))
+    .reduce((s, p) => s + p.views, 0);
   const clips7d = activeChannels.reduce((s, c) => s + c.postedThisWeek, 0);
   const clipsLastWeek = activeChannels.reduce((s, c) => s + c.postedLastWeek, 0);
   const ids = activeChannels.map((c) => c.id);
@@ -119,19 +126,29 @@ export function OverviewPage() {
         <StatTile
           label="Total audience"
           value={<AnimatedNumber value={audience} />}
-          raw={`YT ${compact(ytSubs)} · TT ${ttFollowers > 0 ? compact(ttFollowers) : "—"}`}
+          raw={`YouTube ${ytChannels.length > 0 ? compact(ytSubs) : "—"} · TikTok ${ttChannels.length > 0 ? compact(ttFollowers) : "—"}`}
           deltaValue={percentChange(audience, audiencePrev)}
           deltaLabel="vs 30 days ago"
           live={anyLive}
         />
-        <StatTile
-          label="Views (30d)"
-          value={<AnimatedNumber value={views30d} />}
-          raw={full(views30d)}
-          deltaValue={percentChange(views30d, views30dPrev)}
-          deltaLabel="vs previous 30d"
-          live={anyLive}
-        />
+        {tiktokOnly ? (
+          <StatTile
+            label="Views on TikTok posts"
+            value={<AnimatedNumber value={ttPostViews} />}
+            raw={full(ttPostViews)}
+            deltaValue={null}
+            note="All tracked posts"
+          />
+        ) : (
+          <StatTile
+            label={ttChannels.length > 0 ? "YouTube views (30d)" : "Views (30d)"}
+            value={<AnimatedNumber value={views30d} />}
+            raw={full(views30d)}
+            deltaValue={percentChange(views30d, views30dPrev)}
+            deltaLabel="vs previous 30d"
+            live={anyLive}
+          />
+        )}
         <StatTile
           label="Clips posted (7d)"
           value={<AnimatedNumber value={clips7d} format={String} />}
@@ -147,8 +164,11 @@ export function OverviewPage() {
         />
       </div>
 
+      {tiktokOnly ? null : (
       <section className="mt-12">
-        <SectionTitle aside="Daily views">Combined performance</SectionTitle>
+        <SectionTitle aside="Daily views">
+          {ttChannels.length > 0 ? "YouTube performance" : "Performance"}
+        </SectionTitle>
         <div className="card p-4 pt-6 sm:p-6">
           <div className="mb-6 flex flex-wrap items-end gap-x-10 gap-y-4">
             <div>
@@ -209,6 +229,7 @@ export function OverviewPage() {
           </div>
         </div>
       </section>
+      )}
 
       <div className="mt-12">
         <AudienceSection channels={activeChannels} />

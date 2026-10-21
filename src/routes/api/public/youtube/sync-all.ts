@@ -45,10 +45,10 @@ export const Route = createFileRoute("/api/public/youtube/sync-all")({
         let refreshed = 0;
         const { data: channels } = await supabaseAdmin
           .from("channels")
-          .select("id")
+          .select("*")
           .not("workspace_id", "is", null);
         for (const channel of channels ?? []) {
-          if (signedIn.has(channel.id)) continue;
+          if (signedIn.has(channel.id) || channel.platform === "tiktok") continue;
           const result = await refreshYouTubePublic(channel.id);
           if (result.ok) refreshed += 1;
           else failed += 1;

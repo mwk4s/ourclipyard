@@ -113,12 +113,14 @@ function today(): string {
 
 /** Refreshes one channel: with the API key when set (falling back to the feed if it fails), else from the feed. */
 export async function refreshYouTubePublic(channelId: string): Promise<PublicRefreshOutcome> {
+  // "*" so this keeps working whether or not the platform column exists yet.
   const { data: channel } = await supabaseAdmin
     .from("channels")
-    .select("id, user_id, handle, channel_url, youtube_channel_id")
+    .select("*")
     .eq("id", channelId)
     .maybeSingle();
   if (!channel) return { ok: false, error: "Channel not found" };
+  if (channel.platform === "tiktok") return { ok: false, error: "This is a TikTok channel." };
 
   const key = youtubeApiKey();
   if (!key) return refreshFromFeed(channel);

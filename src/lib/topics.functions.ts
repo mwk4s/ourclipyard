@@ -30,7 +30,7 @@ const inputSchema = z.object({
   ground: z.boolean().optional(),
 });
 
-const SYSTEM_PROMPT = `You are a YouTube clip strategist working with a channel that repackages existing footage into short, high-retention clips. You propose concrete, sourceable clip ideas — never generic listicles, never "top 10" filler.
+const SYSTEM_PROMPT = `You are a short-form clip strategist working with a YouTube channel or TikTok account (the platform is given) that repackages existing footage into short, high-retention clips; write for that platform's audience and format. You propose concrete, sourceable clip ideas — never generic listicles, never "top 10" filler.
 
 For every idea:
 - "title" is the actual video title. Under 70 characters, concrete and specific, sentence case, no ALL-CAPS clickbait, no emoji, no clickbait punctuation stacking.
@@ -144,7 +144,7 @@ function payloadText(payload: GeminiPayload): string {
   return payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
 }
 
-const RESEARCH_PROMPT = `You are a research assistant for a YouTube clip channel. Use Google Search to find what is actually happening in this channel's niche THIS WEEK: releases, results, drama, launches, announcements, viral moments. Report only things you can verify with a source, each as a short bullet with the concrete detail (date, number, name) and the source URL. No speculation, no evergreen background, no ideas or titles — findings only.`;
+const RESEARCH_PROMPT = `You are a research assistant for a short-form clip channel on YouTube or TikTok. Use Google Search to find what is actually happening in this channel's niche THIS WEEK: releases, results, drama, launches, announcements, viral moments. Report only things you can verify with a source, each as a short bullet with the concrete detail (date, number, name) and the source URL. No speculation, no evergreen background, no ideas or titles — findings only.`;
 
 export const generateTopics = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -158,9 +158,10 @@ export const generateTopics = createServerFn({ method: "POST" })
     const { supabase } = context;
 
     // Row-level security only returns channels in the caller's workspace.
+    // "*" so this works whether or not the platform column exists yet.
     const { data: channel, error: channelError } = await supabase
       .from("channels")
-      .select("id, handle, niche, audience, clip_style")
+      .select("*")
       .eq("id", data.channelId)
       .maybeSingle();
 
@@ -269,7 +270,11 @@ export const generateTopics = createServerFn({ method: "POST" })
     let researchNote: string | undefined;
 
     const model = data.model ?? DEFAULT_MODEL;
+    const platformLine = `Platform: ${
+      channel.platform === "tiktok" ? "TikTok (vertical short videos)" : "YouTube"
+    }`;
     const contextBlock = [
+      platformLine,
       `Channel: ${channel.handle}`,
       `Niche: ${channel.niche || "not specified"}`,
       `Audience: ${channel.audience || "not specified"}`,
@@ -322,6 +327,7 @@ export const generateTopics = createServerFn({ method: "POST" })
     }
 
     const userMessage = [
+      platformLine,
       `Channel: ${channel.handle}`,
       `Niche: ${channel.niche || "not specified"}`,
       `Audience: ${channel.audience || "not specified"}`,

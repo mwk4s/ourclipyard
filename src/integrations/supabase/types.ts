@@ -92,6 +92,7 @@ export type Database = {
           handle: string
           id: string
           niche: string
+          platform: string
           region: string
           user_id: string
           weekly_target: number
@@ -108,6 +109,7 @@ export type Database = {
           handle: string
           id?: string
           niche?: string
+          platform?: string
           region?: string
           user_id: string
           weekly_target?: number
@@ -124,6 +126,7 @@ export type Database = {
           handle?: string
           id?: string
           niche?: string
+          platform?: string
           region?: string
           user_id?: string
           weekly_target?: number

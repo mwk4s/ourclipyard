@@ -85,7 +85,11 @@ function PostRow({ post, channel }: { post: TikTokPost; channel: Channel }) {
   const remove = useDeleteTikTokPost();
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const clips = data.clips.filter((c) => c.channelId === channel.id);
+  // YouTube videos live on the workspace's YouTube channels, not on the TikTok account itself.
+  const youtubeIds = new Set(
+    data.channels.filter((c) => c.platform === "youtube" || c.id === channel.id).map((c) => c.id),
+  );
+  const clips = data.clips.filter((c) => youtubeIds.has(c.channelId));
 
   return (
     <li className="hair-b py-3">

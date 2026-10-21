@@ -41,9 +41,13 @@ export interface TikTokAccount {
   followersHistory: number[];
 }
 
+export type Platform = "youtube" | "tiktok";
+
 /** A channel plus the derived numbers the UI renders. */
 export interface Channel {
   id: string;
+  /** Each channel is one YouTube channel or one TikTok account. */
+  platform: Platform;
   handle: string;
   name: string;
   niche: string;
@@ -69,6 +73,10 @@ export interface Channel {
   totalViews: number;
   videoCount: number;
   youtubeRefreshedAt: string | null;
+  /** Subscribers for YouTube, followers for TikTok. */
+  audienceCount: number;
+  /** The same 30 days ago (0 when unknown). */
+  audienceCountPrev: number;
 }
 
 export interface Topic {
@@ -234,23 +242,31 @@ function toChannel(
   const latest = [...stats]
     .sort((a, b) => b.date.localeCompare(a.date))
     .find((s) => Number(s.total_views ?? 0) > 0 || Number(s.video_count) > 0);
+  // Rows from before the platform column existed have none: those are YouTube channels.
+  const platform: Platform = row.platform === "tiktok" ? "tiktok" : "youtube";
+  const subscribers = subsHistory[subsHistory.length - 1] ?? 0;
+  const subscribersPrev = subs[STAT_DAYS - 31] ?? 0;
 
   return {
     id: row.id,
+    platform,
+    audienceCount: platform === "tiktok" ? (tiktok?.followers ?? 0) : subscribers,
+    audienceCountPrev:
+      platform === "tiktok" ? (tiktok?.followersHistory.find((v) => v > 0) ?? 0) : subscribersPrev,
     handle: row.handle.startsWith("@") ? row.handle : `@${row.handle}`,
     name,
     niche: row.niche,
     audience: row.audience,
     clipStyle: row.clip_style,
     color: row.accent_color,
-    subscribers: subsHistory[subsHistory.length - 1] ?? 0,
-    subscribersPrev: subs[STAT_DAYS - 31] ?? 0,
+    subscribers,
+    subscribersPrev,
     views30d: current.reduce((s, v) => s + v, 0),
     views30dPrev: previous.reduce((s, v) => s + v, 0),
     postedThisWeek: clips.filter((c) => c.posted_at >= thisWeek).length,
     postedLastWeek: clips.filter((c) => c.posted_at >= lastWeek && c.posted_at < thisWeek).length,
     weeklyTarget: row.weekly_target,
-    url: row.channel_url ?? `youtube.com/@${name}`,
+    url: row.channel_url ?? (platform === "tiktok" ? `tiktok.com/@${name}` : `youtube.com/@${name}`),
     history: current,
     subsHistory,
     avgViewPctHistory: avgViewPct.slice(-30),
@@ -577,6 +593,7 @@ export async function fetchInsights(): Promise<Insight[]> {
 }
 
 export interface NewChannelInput {
+  platform: Platform;
   handle: string;
   channelUrl: string;
   niche: string;
@@ -588,18 +605,28 @@ export interface NewChannelInput {
 
 export async function insertChannel(input: NewChannelInput): Promise<void> {
   const [userId, workspaceId] = await Promise.all([currentUserId(), currentWorkspaceId()]);
-  const { error } = await supabase.from("channels").insert({
-    user_id: userId,
-    workspace_id: workspaceId,
-    handle: input.handle.startsWith("@") ? input.handle : `@${input.handle}`,
-    channel_url: input.channelUrl || null,
-    niche: input.niche,
-    audience: input.audience,
-    clip_style: input.clipStyle,
-    weekly_target: input.weeklyTarget,
-    accent_color: input.accentColor,
-  });
+  const handle = input.handle.startsWith("@") ? input.handle : `@${input.handle}`;
+  const { data, error } = await supabase
+    .from("channels")
+    .insert({
+      user_id: userId,
+      workspace_id: workspaceId,
+      platform: input.platform,
+      handle,
+      channel_url: input.channelUrl || null,
+      niche: input.niche,
+      audience: input.audience,
+      clip_style: input.clipStyle,
+      weekly_target: input.weeklyTarget,
+      accent_color: input.accentColor,
+    })
+    .select("id")
+    .single();
   if (error) throw new Error(error.message);
+  // A TikTok channel is its TikTok account: create the account row so the TikTok page has it.
+  if (input.platform === "tiktok") {
+    await supabase.from("tiktok_accounts").insert({ channel_id: data.id, user_id: userId, handle });
+  }
 }
 
 /** Deletes a channel; its topics, clips, stats and connections go with it (ON DELETE CASCADE). */
