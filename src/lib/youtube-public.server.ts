@@ -4,8 +4,9 @@
  * With the YouTube Data API key it reads subscribers, total views, video count
  * and the latest uploads; daily views are the change in total views since the
  * previous day. Without a key it reads the channel's public video feed (the
- * latest 15 uploads with views and likes); daily views are then the views those
- * videos gained since the previous day, and subscribers keep their last value.
+ * latest 15 uploads with views and likes) plus the subscriber and video counts
+ * shown on its public page (rounded by YouTube above 1,000); daily views are
+ * then the views those videos gained since the previous day.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { linkPostedTopics, recordSnapshots, type VideoInfo } from "@/lib/youtube-sync.server";
@@ -232,7 +233,8 @@ async function refreshFromApi(channel: ChannelRow, key: string): Promise<PublicR
 
 // ── Without a key: the public video feed ────────────────────────────────────
 
-type FoundChannel = { ok: true; id: string } | { ok: false; error: string };
+/** `html` is the channel page when it had to be fetched to find the id. */
+type FoundChannel = { ok: true; id: string; html?: string } | { ok: false; error: string };
 
 /** The channel id (UC…) from a stored id, else from the public page of its link or @handle. */
 export async function findChannelId(...candidates: (string | null | undefined)[]): Promise<FoundChannel> {
@@ -258,10 +260,46 @@ export async function findChannelId(...candidates: (string | null | undefined)[]
     const id =
       /<link rel="canonical" href="https:\/\/www\.youtube\.com\/channel\/(UC[\w-]{22})"/.exec(html)?.[1] ??
       /"externalId":"(UC[\w-]{22})"/.exec(html)?.[1];
-    if (id) return { ok: true, id };
+    if (id) return { ok: true, id, html };
     return { ok: false, error: "Could not read that YouTube channel's page." };
   }
   return { ok: false, error: "Add the channel's YouTube link first." };
+}
+
+async function fetchChannelPage(id: string): Promise<string | null> {
+  try {
+    const res = await fetch(`https://www.youtube.com/channel/${id}`, { headers: PAGE_HEADERS });
+    return res.ok ? await res.text() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** "10 subscribers", "1.2K subscribers", "No videos" → a number; null when unreadable. */
+function parseCount(text: string): number | null {
+  if (/^no\s/i.test(text.trim())) return 0;
+  const m = /^([\d.,]+)\s*([KMB])?\b/i.exec(text.trim());
+  if (!m) return null;
+  const base = Number((m[1] ?? "").replace(/,/g, ""));
+  if (!Number.isFinite(base)) return null;
+  const unit = (m[2] ?? "").toUpperCase();
+  const factor = unit === "K" ? 1e3 : unit === "M" ? 1e6 : unit === "B" ? 1e9 : 1;
+  return Math.round(base * factor);
+}
+
+/**
+ * Subscriber and video counts from the channel page header ("10 subscribers · 1 video").
+ * Either is null when the page hides it or its layout changed — the last value then stays.
+ */
+export function readHeaderCounts(html: string): { subscribers: number | null; videos: number | null } {
+  const subs = /"content":"([^"]{0,40}\bsubscribers?)"/i.exec(html);
+  if (!subs) return { subscribers: null, videos: null };
+  // The header's video count follows the subscriber count; only look there, never elsewhere on the page.
+  const videos = /"content":"([^"]{0,20}\bvideos?)"/i.exec(html.slice(subs.index, subs.index + 600));
+  return {
+    subscribers: parseCount(subs[1] ?? ""),
+    videos: videos ? parseCount(videos[1] ?? "") : null,
+  };
 }
 
 interface FeedVideo {
@@ -382,13 +420,20 @@ async function refreshFromFeed(channel: ChannelRow): Promise<PublicRefreshOutcom
     await linkPostedTopics(channel.id);
   }
 
-  // Only daily views: the feed has no subscriber or total counts, so earlier values stay.
-  const { error: statError } = await supabaseAdmin
-    .from("channel_stats")
-    .upsert(
-      { user_id: channel.user_id, channel_id: channel.id, date, views: gained },
-      { onConflict: "channel_id,date" },
-    );
+  // Subscribers and video count from the public page; total views aren't public without the key.
+  const page = found.html ?? (await fetchChannelPage(found.id));
+  const counts = page ? readHeaderCounts(page) : { subscribers: null, videos: null };
+  const { error: statError } = await supabaseAdmin.from("channel_stats").upsert(
+    {
+      user_id: channel.user_id,
+      channel_id: channel.id,
+      date,
+      views: gained,
+      ...(counts.subscribers === null ? {} : { subscribers: counts.subscribers }),
+      ...(counts.videos === null ? {} : { video_count: counts.videos }),
+    },
+    { onConflict: "channel_id,date" },
+  );
   if (statError) return { ok: false, error: "Could not store the channel numbers" };
 
   await supabaseAdmin

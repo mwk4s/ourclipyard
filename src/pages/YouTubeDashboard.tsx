@@ -112,8 +112,8 @@ export function YouTubeDashboard() {
         <div className="mb-10">
           <SetupSteps
             collapsible
-            title="Want subscribers and total views too?"
-            intro="Refresh already works with no setup: it reads your latest 15 videos with views and likes from YouTube's public feed. Subscribers, total views and older videos need a free YouTube API key — about 3 minutes, once, no review."
+            title="Want total views and exact numbers too?"
+            intro="Refresh already works with no setup: your latest 15 videos with views and likes come from YouTube's public feed, and subscribers and video count from your channel page (rounded above 1,000). Total views, exact counts and older videos need a free YouTube API key — about 3 minutes, once, no review."
             steps={[
               {
                 text: "Open Google Cloud's API library and enable “YouTube Data API v3”.",
@@ -136,12 +136,13 @@ export function YouTubeDashboard() {
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {unknown(channel.subscribers) ? (
-              <StatTile label="Subscribers" value="—" deltaValue={null} note="Needs the API key" />
+              <StatTile label="Subscribers" value="—" deltaValue={null} note="Not shown on the channel page" />
             ) : (
               <StatTile
                 label="Subscribers"
                 value={<AnimatedNumber value={channel.subscribers} />}
-                raw={channel.subscribers >= 1000 ? full(channel.subscribers) : undefined}
+                // Without the key the page count is rounded above 1,000, so no exact figure.
+                raw={fullNumbers && channel.subscribers >= 1000 ? full(channel.subscribers) : undefined}
                 deltaValue={percentChange(channel.subscribers, channel.subscribersPrev)}
                 deltaLabel="vs 30 days ago"
               />
