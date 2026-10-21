@@ -155,16 +155,17 @@ export const generateTopics = createServerFn({ method: "POST" })
       return { ok: false, error: "Gemini key is not configured yet." };
     }
 
-    const { supabase, userId } = context;
+    const { supabase } = context;
 
+    // Row-level security only returns channels in the caller's workspace.
     const { data: channel, error: channelError } = await supabase
       .from("channels")
-      .select("id, user_id, handle, niche, audience, clip_style")
+      .select("id, handle, niche, audience, clip_style")
       .eq("id", data.channelId)
       .maybeSingle();
 
     if (channelError) return { ok: false, error: "Could not load that channel." };
-    if (!channel || channel.user_id !== userId) {
+    if (!channel) {
       return { ok: false, error: "You do not have access to that channel." };
     }
 
@@ -200,6 +201,42 @@ export const generateTopics = createServerFn({ method: "POST" })
       (insightRows ?? [])
         .map((row) => `- ${row.finding} (confidence ${row.confidence}, based on ${row.sample_size} clips)`)
         .join("\n") || "- (no measured patterns yet)";
+
+    // Hooks of posted topics, best-performing first, so new ideas sound like
+    // what has actually worked here (YouTube and TikTok reach combined).
+    const { data: postedRows } = await supabase
+      .from("topics")
+      .select("id, hook")
+      .eq("channel_id", channel.id)
+      .eq("status", "posted")
+      .neq("hook", "");
+    let hookList = "- (no posted hooks with results yet)";
+    const postedIds = (postedRows ?? []).map((row) => row.id);
+    if (postedIds.length > 0) {
+      const [{ data: hookClips }, { data: hookPosts }] = await Promise.all([
+        supabase.from("clips").select("topic_id, lifetime_views, views").in("topic_id", postedIds),
+        supabase.from("tiktok_posts").select("topic_id, views").in("topic_id", postedIds),
+      ]);
+      const reach = new Map<string, number>();
+      for (const clip of hookClips ?? []) {
+        if (!clip.topic_id) continue;
+        const views = Number(clip.lifetime_views) || Number(clip.views);
+        reach.set(clip.topic_id, (reach.get(clip.topic_id) ?? 0) + views);
+      }
+      for (const post of hookPosts ?? []) {
+        if (!post.topic_id) continue;
+        reach.set(post.topic_id, (reach.get(post.topic_id) ?? 0) + Number(post.views));
+      }
+      const ranked = (postedRows ?? [])
+        .filter((row) => reach.has(row.id))
+        .sort((a, b) => (reach.get(b.id) ?? 0) - (reach.get(a.id) ?? 0))
+        .slice(0, 5);
+      if (ranked.length > 0) {
+        hookList = ranked
+          .map((row) => `- "${row.hook}" — ${(reach.get(row.id) ?? 0).toLocaleString()} views`)
+          .join("\n");
+      }
+    }
 
     const { data: scoredRows } = await supabase
       .from("topics")
@@ -315,6 +352,8 @@ export const generateTopics = createServerFn({ method: "POST" })
       `Top-performing clips on this channel:\n${clipList}`,
       "",
       `Patterns that have worked on this channel (measured from real analytics):\n${insightList}`,
+      "",
+      `Hooks that performed best on this channel (match their style and rhythm, never copy them):\n${hookList}`,
       "",
       `Score calibration — adjust your own scoring accordingly:\n${calibrationNote}`,
       "",

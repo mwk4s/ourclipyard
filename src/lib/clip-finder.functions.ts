@@ -109,14 +109,15 @@ export const findClips = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => inputSchema.parse(data))
   .handler(async ({ data, context }): Promise<FindClipsResult> => {
-    const { supabase, userId } = context;
+    const { supabase } = context;
 
+    // Row-level security only returns channels in the caller's workspace.
     const { data: channel } = await supabase
       .from("channels")
-      .select("id, user_id, handle, niche, audience, clip_style")
+      .select("id, handle, niche, audience, clip_style")
       .eq("id", data.channelId)
       .maybeSingle();
-    if (!channel || channel.user_id !== userId) {
+    if (!channel) {
       return { ok: false, error: "You do not have access to that channel." };
     }
 

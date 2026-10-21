@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ChannelsPage } from "@/pages/Channels";
+import { channelsSearch } from "@/lib/search-params";
 
 export const Route = createFileRoute("/_authenticated/channels")({
+  validateSearch: channelsSearch,
   head: () => ({
     meta: [
       { title: "Channels — Clipyard" },

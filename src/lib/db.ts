@@ -1,11 +1,20 @@
 import avatar from "@/assets/cleanbear08.png.asset.json";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import type { ViewPoint } from "@/lib/early-views";
+import { emailToUsername } from "@/lib/username";
 
-export type ChannelRow = Database["public"]["Tables"]["channels"]["Row"];
-export type TopicRow = Database["public"]["Tables"]["topics"]["Row"];
-export type ClipRow = Database["public"]["Tables"]["clips"]["Row"];
-export type StatRow = Database["public"]["Tables"]["channel_stats"]["Row"];
+type TableRow<T extends keyof Database["public"]["Tables"]> =
+  Database["public"]["Tables"][T]["Row"];
+
+export type ChannelRow = TableRow<"channels">;
+export type TopicRow = TableRow<"topics">;
+export type ClipRow = TableRow<"clips">;
+export type StatRow = TableRow<"channel_stats">;
+export type TikTokAccountRow = TableRow<"tiktok_accounts">;
+export type TikTokPostRow = TableRow<"tiktok_posts">;
+export type CompetitorRow = TableRow<"competitors">;
+export type CompetitorVideoRow = TableRow<"competitor_videos">;
 export type ColumnId = Database["public"]["Enums"]["topic_status"];
 export type TopicSource = Database["public"]["Enums"]["topic_source"];
 
@@ -15,6 +24,24 @@ export const COLUMNS: { id: ColumnId; label: string }[] = [
   { id: "edited", label: "Edited" },
   { id: "posted", label: "Posted" },
 ];
+
+/** Days of channel stats loaded: the current 30 plus the 30 before, for deltas. */
+const STAT_DAYS = 60;
+
+export interface TikTokAccount {
+  id: string;
+  channelId: string;
+  handle: string;
+  displayName: string;
+  followers: number;
+  likes: number;
+  videoCount: number;
+  source: "manual" | "api";
+  lastSyncedAt: string | null;
+  syncError: string | null;
+  /** Followers per day for the last 30 days, carried forward over gaps. */
+  followersHistory: number[];
+}
 
 /** A channel plus the derived numbers the UI renders. */
 export interface Channel {
@@ -26,14 +53,20 @@ export interface Channel {
   clipStyle: string;
   color: string;
   subscribers: number;
+  /** Subscribers 30 days ago (0 when unknown). */
+  subscribersPrev: number;
   views30d: number;
+  /** Views in the 30 days before the current 30. */
+  views30dPrev: number;
   postedThisWeek: number;
+  postedLastWeek: number;
   weeklyTarget: number;
   url: string;
   history: number[];
   subsHistory: number[];
   avgViewPctHistory: number[];
   avatarUrl?: string;
+  tiktok: TikTokAccount | null;
 }
 
 export interface Topic {
@@ -52,6 +85,9 @@ export interface Topic {
   startTime: string | null;
   endTime: string | null;
   scoreError: number | null;
+  assignedTo: string | null;
+  postedUrl: string | null;
+  postedAt: string | null;
 }
 
 export interface Clip {
@@ -61,7 +97,39 @@ export interface Clip {
   postedAt: string;
   publishedAt: string | null;
   views: number;
+  lifetimeViews: number;
+  likes: number;
+  comments: number;
   duration: string;
+  youtubeVideoId: string | null;
+  topicId: string | null;
+  snapshots: ViewPoint[];
+}
+
+export interface TikTokPost {
+  id: string;
+  channelId: string;
+  videoId: string;
+  url: string;
+  title: string;
+  author: string;
+  thumbnailUrl: string | null;
+  postedAt: string | null;
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  clipId: string | null;
+  topicId: string | null;
+  source: "manual" | "api";
+  statsUpdatedAt: string | null;
+  history: ViewPoint[];
+}
+
+export interface Member {
+  userId: string;
+  name: string;
+  role: "owner" | "editor";
 }
 
 export interface Insight {
@@ -81,9 +149,12 @@ export interface ScheduledPost {
 }
 
 export interface Workspace {
+  workspaceId: string | null;
+  members: Member[];
   channels: Channel[];
   topics: Topic[];
   clips: Clip[];
+  tiktokPosts: TikTokPost[];
   schedule: ScheduledPost[];
 }
 
@@ -93,10 +164,11 @@ export function isoDay(offsetFromToday = 0): string {
   return dt.toISOString().slice(0, 10);
 }
 
-function startOfWeek(): string {
+/** Monday of the current week, shifted by whole weeks. */
+export function weekStart(offsetWeeks = 0): string {
   const dt = new Date();
   const shift = (dt.getDay() + 6) % 7;
-  dt.setDate(dt.getDate() - shift);
+  dt.setDate(dt.getDate() - shift + offsetWeeks * 7);
   return dt.toISOString().slice(0, 10);
 }
 
@@ -104,21 +176,58 @@ const KNOWN_AVATARS: Record<string, string> = {
   "@cleanbear08": avatar.url,
 };
 
-function toChannel(row: ChannelRow, stats: StatRow[], clips: ClipRow[]): Channel {
-  const days = Array.from({ length: 30 }, (_, i) => isoDay(i - 29));
-  const byDate = new Map(stats.map((s) => [s.date, s]));
-
-  const viewTotals = days.map((d) => Number(byDate.get(d)?.views ?? 0));
-  const subsTotals = days.map((d) => Number(byDate.get(d)?.subscribers ?? 0));
-  const avgViewPct = days.map((d) => Number(byDate.get(d)?.average_view_percentage ?? 0));
-  // Carry the last known subscriber count forward so gaps don't dip to zero.
+/** Carries the last non-zero value forward so gaps don't dip to zero. */
+function carryForward(values: number[]): number[] {
   let carried = 0;
-  const subsHistory = subsTotals.map((v) => {
+  return values.map((v) => {
     if (v > 0) carried = v;
     return carried;
   });
+}
 
-  const weekStart = startOfWeek();
+function toTikTokAccount(
+  row: TikTokAccountRow,
+  daily: { date: string; followers: number }[],
+): TikTokAccount {
+  const days = Array.from({ length: 30 }, (_, i) => isoDay(i - 29));
+  const byDate = new Map(daily.map((d) => [d.date, Number(d.followers)]));
+  const history = carryForward(days.map((d) => byDate.get(d) ?? 0));
+  // Today always reflects the latest known count.
+  if (history.length > 0) history[history.length - 1] = Number(row.followers);
+  return {
+    id: row.id,
+    channelId: row.channel_id,
+    handle: row.handle.startsWith("@") ? row.handle : `@${row.handle}`,
+    displayName: row.display_name,
+    followers: Number(row.followers),
+    likes: Number(row.likes),
+    videoCount: row.video_count,
+    source: row.source === "api" ? "api" : "manual",
+    lastSyncedAt: row.last_synced_at,
+    syncError: row.sync_error,
+    followersHistory: history,
+  };
+}
+
+function toChannel(
+  row: ChannelRow,
+  stats: StatRow[],
+  clips: ClipRow[],
+  tiktok: TikTokAccount | null,
+): Channel {
+  const days = Array.from({ length: STAT_DAYS }, (_, i) => isoDay(i - (STAT_DAYS - 1)));
+  const byDate = new Map(stats.map((s) => [s.date, s]));
+
+  const views = days.map((d) => Number(byDate.get(d)?.views ?? 0));
+  const subs = carryForward(days.map((d) => Number(byDate.get(d)?.subscribers ?? 0)));
+  const avgViewPct = days.map((d) => Number(byDate.get(d)?.average_view_percentage ?? 0));
+
+  const current = views.slice(-30);
+  const previous = views.slice(0, STAT_DAYS - 30);
+  const subsHistory = subs.slice(-30);
+
+  const thisWeek = weekStart(0);
+  const lastWeek = weekStart(-1);
   const name = row.handle.replace(/^@/, "");
 
   return {
@@ -130,14 +239,18 @@ function toChannel(row: ChannelRow, stats: StatRow[], clips: ClipRow[]): Channel
     clipStyle: row.clip_style,
     color: row.accent_color,
     subscribers: subsHistory[subsHistory.length - 1] ?? 0,
-    views30d: viewTotals.reduce((s, v) => s + v, 0),
-    postedThisWeek: clips.filter((c) => c.posted_at >= weekStart).length,
+    subscribersPrev: subs[STAT_DAYS - 31] ?? 0,
+    views30d: current.reduce((s, v) => s + v, 0),
+    views30dPrev: previous.reduce((s, v) => s + v, 0),
+    postedThisWeek: clips.filter((c) => c.posted_at >= thisWeek).length,
+    postedLastWeek: clips.filter((c) => c.posted_at >= lastWeek && c.posted_at < thisWeek).length,
     weeklyTarget: row.weekly_target,
     url: row.channel_url ?? `youtube.com/@${name}`,
-    history: viewTotals,
+    history: current,
     subsHistory,
-    avgViewPctHistory: avgViewPct,
+    avgViewPctHistory: avgViewPct.slice(-30),
     ...(KNOWN_AVATARS[row.handle] ? { avatarUrl: KNOWN_AVATARS[row.handle]! } : {}),
+    tiktok,
   };
 }
 
@@ -158,9 +271,13 @@ function toTopic(row: TopicRow): Topic {
     startTime: row.start_time,
     endTime: row.end_time,
     scoreError: row.score_error === null ? null : Number(row.score_error),
+    assignedTo: row.assigned_to ?? null,
+    postedUrl: row.posted_url ?? null,
+    postedAt: row.posted_at ?? null,
   };
 }
-function toClip(row: ClipRow): Clip {
+
+function toClip(row: ClipRow, snapshots: ViewPoint[]): Clip {
   return {
     id: row.id,
     channelId: row.channel_id,
@@ -168,17 +285,91 @@ function toClip(row: ClipRow): Clip {
     postedAt: row.posted_at,
     publishedAt: row.published_at,
     views: Number(row.views),
+    lifetimeViews: Number(row.lifetime_views ?? 0) || Number(row.views),
+    likes: Number(row.likes ?? 0),
+    comments: Number(row.comments ?? 0),
     duration: "—",
+    youtubeVideoId: row.youtube_video_id,
+    topicId: row.topic_id,
+    snapshots,
   };
 }
 
+function toTikTokPost(row: TikTokPostRow, history: ViewPoint[]): TikTokPost {
+  const current: ViewPoint[] = row.stats_updated_at
+    ? [{ at: row.stats_updated_at, views: Number(row.views) }]
+    : [];
+  return {
+    id: row.id,
+    channelId: row.channel_id,
+    videoId: row.video_id,
+    url: row.url,
+    title: row.title,
+    author: row.author,
+    thumbnailUrl: row.thumbnail_url,
+    postedAt: row.posted_at,
+    views: Number(row.views),
+    likes: Number(row.likes),
+    comments: Number(row.comments),
+    shares: Number(row.shares),
+    clipId: row.clip_id,
+    topicId: row.topic_id,
+    source: row.source === "api" ? "api" : "manual",
+    statsUpdatedAt: row.stats_updated_at,
+    history: [...history, ...current],
+  };
+}
+
+function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {
+  const map = new Map<K, T[]>();
+  for (const item of items) {
+    const k = key(item);
+    const list = map.get(k) ?? [];
+    list.push(item);
+    map.set(k, list);
+  }
+  return map;
+}
+
+/**
+ * Tables added by the feature migration. Until that SQL has run they don't
+ * exist; the app then keeps working with the original features only.
+ */
+function soft<T>(res: { data: T[] | null; error: unknown }): T[] {
+  return res.error ? [] : (res.data ?? []);
+}
+
 export async function fetchWorkspace(): Promise<Workspace> {
-  const since = isoDay(-29);
-  const [channelsRes, topicsRes, clipsRes, statsRes] = await Promise.all([
+  const since = isoDay(-(STAT_DAYS - 1));
+  const recentSince = new Date(Date.now() - 60 * 86_400_000).toISOString();
+  const [
+    channelsRes,
+    topicsRes,
+    clipsRes,
+    statsRes,
+    membersRes,
+    tiktokAccountsRes,
+    tiktokDailyRes,
+    tiktokPostsRes,
+    tiktokStatsRes,
+    snapshotsRes,
+  ] = await Promise.all([
     supabase.from("channels").select("*").order("created_at", { ascending: true }),
     supabase.from("topics").select("*").order("position", { ascending: true }),
     supabase.from("clips").select("*").order("posted_at", { ascending: false }),
     supabase.from("channel_stats").select("*").gte("date", since),
+    supabase.from("workspace_members").select("*").order("created_at", { ascending: true }),
+    supabase.from("tiktok_accounts").select("*"),
+    supabase.from("tiktok_daily").select("channel_id, date, followers").gte("date", since),
+    supabase.from("tiktok_posts").select("*").order("posted_at", { ascending: false }),
+    supabase
+      .from("tiktok_post_stats")
+      .select("post_id, recorded_at, views")
+      .gte("recorded_at", recentSince),
+    supabase
+      .from("clip_snapshots")
+      .select("clip_id, taken_at, views")
+      .gte("taken_at", recentSince),
   ]);
 
   const error = channelsRes.error ?? topicsRes.error ?? clipsRes.error ?? statsRes.error;
@@ -188,21 +379,49 @@ export async function fetchWorkspace(): Promise<Workspace> {
   const topicRows = topicsRes.data ?? [];
   const clipRows = clipsRes.data ?? [];
   const statRows = statsRes.data ?? [];
+  const memberRows = soft(membersRes);
+  const tiktokDaily = groupBy(soft(tiktokDailyRes), (d) => d.channel_id);
+  const tiktokAccounts = new Map(
+    soft(tiktokAccountsRes).map((row) => [
+      row.channel_id,
+      toTikTokAccount(row, tiktokDaily.get(row.channel_id) ?? []),
+    ]),
+  );
+  const postStats = groupBy(soft(tiktokStatsRes), (s) => s.post_id);
+  const snapshots = groupBy(soft(snapshotsRes), (s) => s.clip_id);
 
   const channels = channelRows.map((row) =>
     toChannel(
       row,
       statRows.filter((s) => s.channel_id === row.id),
       clipRows.filter((c) => c.channel_id === row.id),
+      tiktokAccounts.get(row.id) ?? null,
     ),
   );
 
   const topics = topicRows.map(toTopic);
 
   return {
+    workspaceId: memberRows[0]?.workspace_id ?? channelRows[0]?.workspace_id ?? null,
+    members: memberRows.map((m) => ({
+      userId: m.user_id,
+      name: m.display_name || "member",
+      role: m.role === "owner" ? "owner" : "editor",
+    })),
     channels,
     topics,
-    clips: clipRows.map(toClip),
+    clips: clipRows.map((row) =>
+      toClip(
+        row,
+        (snapshots.get(row.id) ?? []).map((s) => ({ at: s.taken_at, views: Number(s.views) })),
+      ),
+    ),
+    tiktokPosts: soft(tiktokPostsRes).map((row) =>
+      toTikTokPost(
+        row,
+        (postStats.get(row.id) ?? []).map((s) => ({ at: s.recorded_at, views: Number(s.views) })),
+      ),
+    ),
     schedule: topics
       .filter((t) => t.targetDate && t.column !== "posted")
       .map((t) => ({ id: t.id, channelId: t.channelId, title: t.title, date: t.targetDate })),
@@ -215,8 +434,59 @@ export async function currentUserId(): Promise<string> {
   return data.user.id;
 }
 
+export async function currentUsername(): Promise<string> {
+  const { data } = await supabase.auth.getUser();
+  return emailToUsername(data.user?.email) || "member";
+}
+
+/** The workspace the signed-in user belongs to. */
+export async function currentWorkspaceId(): Promise<string> {
+  const userId = await currentUserId();
+  const { data, error } = await supabase
+    .from("workspace_members")
+    .select("workspace_id")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: true })
+    .limit(1);
+  if (error) throw new Error("Run the Clipyard feature migration in Supabase first.");
+  const id = data?.[0]?.workspace_id;
+  if (!id) throw new Error("This login is not part of a workspace yet.");
+  return id;
+}
+
 export async function moveTopic(id: string, status: ColumnId): Promise<void> {
-  const { error } = await supabase.from("topics").update({ status }).eq("id", id);
+  const { error } = await supabase
+    .from("topics")
+    .update({ status, ...(status === "posted" ? { posted_at: new Date().toISOString() } : {}) })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export interface TopicPatch {
+  title?: string;
+  hook?: string;
+  targetDate?: string | null;
+  status?: ColumnId;
+  assignedTo?: string | null;
+  postedUrl?: string | null;
+  postedAt?: string | null;
+}
+
+export async function updateTopic(id: string, patch: TopicPatch): Promise<void> {
+  const update: Database["public"]["Tables"]["topics"]["Update"] = {};
+  if (patch.title !== undefined) update.title = patch.title;
+  if (patch.hook !== undefined) update.hook = patch.hook;
+  if (patch.targetDate !== undefined) update.target_date = patch.targetDate;
+  if (patch.status !== undefined) update.status = patch.status;
+  if (patch.assignedTo !== undefined) update.assigned_to = patch.assignedTo;
+  if (patch.postedUrl !== undefined) update.posted_url = patch.postedUrl;
+  if (patch.postedAt !== undefined) update.posted_at = patch.postedAt;
+  const { error } = await supabase.from("topics").update(update).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteTopic(id: string): Promise<void> {
+  const { error } = await supabase.from("topics").delete().eq("id", id);
   if (error) throw new Error(error.message);
 }
 
@@ -309,9 +579,10 @@ export interface NewChannelInput {
 }
 
 export async function insertChannel(input: NewChannelInput): Promise<void> {
-  const userId = await currentUserId();
+  const [userId, workspaceId] = await Promise.all([currentUserId(), currentWorkspaceId()]);
   const { error } = await supabase.from("channels").insert({
     user_id: userId,
+    workspace_id: workspaceId,
     handle: input.handle.startsWith("@") ? input.handle : `@${input.handle}`,
     channel_url: input.channelUrl || null,
     niche: input.niche,
@@ -320,5 +591,226 @@ export async function insertChannel(input: NewChannelInput): Promise<void> {
     weekly_target: input.weeklyTarget,
     accent_color: input.accentColor,
   });
+  if (error) throw new Error(error.message);
+}
+
+// ── Topic comments ──────────────────────────────────────────────────────────
+
+export interface TopicComment {
+  id: string;
+  userId: string;
+  author: string;
+  body: string;
+  createdAt: string;
+}
+
+export async function fetchComments(topicId: string): Promise<TopicComment[]> {
+  const { data, error } = await supabase
+    .from("topic_comments")
+    .select("*")
+    .eq("topic_id", topicId)
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    userId: row.user_id,
+    author: row.author_name || "member",
+    body: row.body,
+    createdAt: row.created_at,
+  }));
+}
+
+export async function addComment(topic: Topic, body: string): Promise<void> {
+  const [userId, author] = await Promise.all([currentUserId(), currentUsername()]);
+  const { error } = await supabase.from("topic_comments").insert({
+    topic_id: topic.id,
+    channel_id: topic.channelId,
+    user_id: userId,
+    author_name: author,
+    body: body.trim().slice(0, 2000),
+  });
+  if (error) throw new Error(error.message);
+}
+
+// ── TikTok (manual tracking) ────────────────────────────────────────────────
+
+export async function upsertTikTokAccount(
+  channelId: string,
+  handle: string,
+  followers: number,
+): Promise<void> {
+  const userId = await currentUserId();
+  const clean = handle.trim().replace(/^@/, "");
+  const { error } = await supabase.from("tiktok_accounts").upsert(
+    {
+      channel_id: channelId,
+      user_id: userId,
+      handle: `@${clean}`,
+      followers: Math.max(0, Math.round(followers)),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "channel_id" },
+  );
+  if (error) throw new Error(error.message);
+  await recordTikTokDaily(channelId, followers);
+}
+
+/** One row per day of follower history, so the overview can draw a trend. */
+async function recordTikTokDaily(channelId: string, followers: number): Promise<void> {
+  await supabase
+    .from("tiktok_daily")
+    .upsert(
+      { channel_id: channelId, date: isoDay(0), followers: Math.max(0, Math.round(followers)) },
+      { onConflict: "channel_id,date" },
+    );
+}
+
+export async function removeTikTokAccount(accountId: string): Promise<void> {
+  const { error } = await supabase.from("tiktok_accounts").delete().eq("id", accountId);
+  if (error) throw new Error(error.message);
+}
+
+export interface NewTikTokPost {
+  channelId: string;
+  videoId: string;
+  url: string;
+  title: string;
+  author: string;
+  thumbnailUrl: string | null;
+  postedAt: string | null;
+  clipId?: string | null;
+  topicId?: string | null;
+}
+
+export async function insertTikTokPost(input: NewTikTokPost): Promise<void> {
+  const userId = await currentUserId();
+  const { error } = await supabase.from("tiktok_posts").upsert(
+    {
+      channel_id: input.channelId,
+      user_id: userId,
+      video_id: input.videoId,
+      url: input.url,
+      title: input.title,
+      author: input.author,
+      thumbnail_url: input.thumbnailUrl,
+      posted_at: input.postedAt,
+      clip_id: input.clipId ?? null,
+      topic_id: input.topicId ?? null,
+    },
+    { onConflict: "channel_id,video_id" },
+  );
+  if (error) throw new Error(error.message);
+}
+
+export interface TikTokNumbers {
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+}
+
+/** Saves new numbers and keeps the old ones as history. */
+export async function updateTikTokPostNumbers(post: TikTokPost, numbers: TikTokNumbers): Promise<void> {
+  const now = new Date().toISOString();
+  const clean = {
+    views: Math.max(0, Math.round(numbers.views)),
+    likes: Math.max(0, Math.round(numbers.likes)),
+    comments: Math.max(0, Math.round(numbers.comments)),
+    shares: Math.max(0, Math.round(numbers.shares)),
+  };
+  const { error: statError } = await supabase
+    .from("tiktok_post_stats")
+    .insert({ post_id: post.id, channel_id: post.channelId, recorded_at: now, ...clean });
+  if (statError) throw new Error(statError.message);
+  const { error } = await supabase
+    .from("tiktok_posts")
+    .update({ ...clean, stats_updated_at: now })
+    .eq("id", post.id);
+  if (error) throw new Error(error.message);
+}
+
+export async function linkTikTokPostToClip(postId: string, clipId: string | null): Promise<void> {
+  const { error } = await supabase.from("tiktok_posts").update({ clip_id: clipId }).eq("id", postId);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteTikTokPost(postId: string): Promise<void> {
+  const { error } = await supabase.from("tiktok_posts").delete().eq("id", postId);
+  if (error) throw new Error(error.message);
+}
+
+/** Links an already-synced YouTube clip to the topic it came from. */
+export async function linkClipToTopic(youtubeVideoId: string, topicId: string): Promise<void> {
+  await supabase.from("clips").update({ topic_id: topicId }).eq("youtube_video_id", youtubeVideoId);
+}
+
+// ── Competitors ─────────────────────────────────────────────────────────────
+
+export interface CompetitorVideo {
+  id: string;
+  competitorId: string;
+  channelId: string;
+  youtubeVideoId: string;
+  title: string;
+  publishedAt: string | null;
+  views: number;
+  likes: number;
+  comments: number;
+  durationSeconds: number;
+  updatedAt: string;
+}
+
+export interface Competitor {
+  id: string;
+  channelId: string;
+  youtubeChannelId: string;
+  title: string;
+  handle: string;
+  thumbnailUrl: string | null;
+  subscribers: number;
+  lastSyncedAt: string | null;
+  syncError: string | null;
+}
+
+export async function fetchCompetitors(): Promise<{ competitors: Competitor[]; videos: CompetitorVideo[] }> {
+  const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const [competitorsRes, videosRes] = await Promise.all([
+    supabase.from("competitors").select("*").order("created_at", { ascending: true }),
+    supabase
+      .from("competitor_videos")
+      .select("*")
+      .gte("published_at", since)
+      .order("published_at", { ascending: false }),
+  ]);
+  return {
+    competitors: soft(competitorsRes).map((row) => ({
+      id: row.id,
+      channelId: row.channel_id,
+      youtubeChannelId: row.youtube_channel_id,
+      title: row.title,
+      handle: row.handle,
+      thumbnailUrl: row.thumbnail_url,
+      subscribers: Number(row.subscribers),
+      lastSyncedAt: row.last_synced_at,
+      syncError: row.sync_error,
+    })),
+    videos: soft(videosRes).map((row) => ({
+      id: row.id,
+      competitorId: row.competitor_id,
+      channelId: row.channel_id,
+      youtubeVideoId: row.youtube_video_id,
+      title: row.title,
+      publishedAt: row.published_at,
+      views: Number(row.views),
+      likes: Number(row.likes),
+      comments: Number(row.comments),
+      durationSeconds: row.duration_seconds,
+      updatedAt: row.updated_at,
+    })),
+  };
+}
+
+export async function removeCompetitor(id: string): Promise<void> {
+  const { error } = await supabase.from("competitors").delete().eq("id", id);
   if (error) throw new Error(error.message);
 }

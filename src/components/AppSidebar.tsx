@@ -5,18 +5,21 @@ import { useScope } from "@/components/channel-scope";
 import { ChannelDot, Label } from "@/components/ui-kit";
 import { compact } from "@/lib/format";
 import { UserMenu } from "@/components/UserMenu";
+import { useOpenPalette } from "@/components/CommandPalette";
 
 const NAV = [
   { to: "/dashboard", label: "Overview" },
   { to: "/topics", label: "Topics" },
   { to: "/channels", label: "Channels" },
   { to: "/calendar", label: "Calendar" },
+  { to: "/insights", label: "Insights" },
   { to: "/settings", label: "Settings" },
 ] as const;
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { scope, setScope, channels } = useScope();
+  const openPalette = useOpenPalette();
 
   return (
     <aside className="bg-surface fixed top-0 bottom-0 left-0 hidden w-[220px] flex-col border-r border-[var(--border)] lg:flex">
@@ -27,6 +30,25 @@ export function AppSidebar() {
         <div className="text-muted-foreground mt-1 text-[11px] tracking-[0.14em] uppercase">
           Clip planning
         </div>
+      </div>
+
+      <div className="flex gap-2 px-4 pt-4">
+        <button
+          type="button"
+          onClick={openPalette}
+          className="hair text-muted-foreground hover:text-foreground transition-editorial flex flex-1 items-center justify-between rounded-[2px] px-2.5 py-1.5 text-[12px]"
+        >
+          Search
+          <kbd className="text-[10.5px] tracking-[0.08em] opacity-70">Ctrl K</kbd>
+        </button>
+        <Link
+          to="/idea"
+          aria-label="New idea"
+          title="New idea"
+          className="bg-lime text-background transition-editorial grid w-8 place-items-center rounded-[2px] text-[16px] font-medium hover:opacity-85"
+        >
+          +
+        </Link>
       </div>
 
       <nav className="flex flex-col px-2 py-4">
@@ -131,6 +153,7 @@ function MobileUserMenu() {
 export function MobileBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { scope, setScope, channelById, channels } = useScope();
+  const openPalette = useOpenPalette();
 
   return (
     <>
@@ -142,7 +165,7 @@ export function MobileBar() {
           <select
             value={scope}
             onChange={(e) => setScope(e.target.value)}
-            className="hair bg-raised text-foreground rounded-[2px] px-2 py-1 text-[12px]"
+            className="hair bg-raised text-foreground max-w-[112px] rounded-[2px] px-2 py-1 text-[12px]"
             aria-label="Filter by channel"
           >
             <option value="all">All channels</option>
@@ -155,11 +178,26 @@ export function MobileBar() {
           {scope !== "all" && channelById(scope) ? (
             <ChannelDot color={channelById(scope)!.color} />
           ) : null}
+          <button
+            type="button"
+            onClick={openPalette}
+            aria-label="Search"
+            className="hair bg-raised text-muted-foreground rounded-[2px] px-2 py-1 text-[11px] tracking-[0.1em] uppercase"
+          >
+            Find
+          </button>
+          <Link
+            to="/idea"
+            aria-label="New idea"
+            className="bg-lime text-background rounded-[2px] px-2 py-0.5 text-[15px] leading-5 font-medium"
+          >
+            +
+          </Link>
           <MobileUserMenu />
         </div>
       </div>
 
-      <nav className="bg-surface fixed right-0 bottom-0 left-0 z-30 grid grid-cols-5 border-t border-[var(--border)] lg:hidden">
+      <nav className="bg-surface fixed right-0 bottom-0 left-0 z-30 grid grid-cols-6 border-t border-[var(--border)] lg:hidden">
         {NAV.map((item) => {
           const active = pathname === item.to;
           return (

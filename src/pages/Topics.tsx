@@ -10,14 +10,41 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useScope } from "@/components/channel-scope";
-import { Chip, ChannelDot, Label, PageHeader, Score, SectionTitle } from "@/components/ui-kit";
+import {
+  Chip,
+  ChannelDot,
+  EmptyWorkspace,
+  Label,
+  PageHeader,
+  PlatformTag,
+  Score,
+  SectionTitle,
+  Thumb,
+} from "@/components/ui-kit";
 import { COLUMNS, type Channel, type ColumnId, type Topic } from "@/lib/db";
 import { useMoveTopic, useWorkspace } from "@/hooks/use-workspace";
 import { shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { GenerateTopicsDialog } from "@/components/GenerateTopicsDialog";
 import { FindClipsDialog } from "@/components/FindClipsDialog";
+import { TopicDrawer } from "@/components/TopicDrawer";
+import { isTikTokUrl, youtubeThumbnail, youtubeVideoId } from "@/lib/links";
+import type { TopicsSearch } from "@/lib/search-params";
+
+/** Thumbnail + platform of a posted topic, when its video is known. */
+function usePostedMedia(topic: Topic): { platform: "yt" | "tt"; src: string | null } | null {
+  const { data } = useWorkspace();
+  if (topic.column !== "posted") return null;
+  const tiktok = data.tiktokPosts.find((p) => p.topicId === topic.id);
+  if (tiktok || (topic.postedUrl && isTikTokUrl(topic.postedUrl))) {
+    return { platform: "tt", src: tiktok?.thumbnailUrl ?? null };
+  }
+  const clip = data.clips.find((c) => c.topicId === topic.id);
+  const videoId = clip?.youtubeVideoId ?? youtubeVideoId(topic.postedUrl ?? "");
+  return videoId ? { platform: "yt", src: youtubeThumbnail(videoId) } : null;
+}
 
 function TopicCard({
   topic,
@@ -28,7 +55,12 @@ function TopicCard({
   channel: Channel | undefined;
   dragging?: boolean;
 }) {
+  const { data } = useWorkspace();
   const color = channel?.color ?? "#8A8780";
+  const media = usePostedMedia(topic);
+  const assignee = topic.assignedTo
+    ? data.members.find((m) => m.userId === topic.assignedTo)?.name
+    : undefined;
   return (
     <article
       className={cn(
@@ -42,9 +74,25 @@ function TopicCard({
           <ChannelDot color={color} size={6} />
           <span className="label-xs truncate">{(channel?.handle ?? "").replace("@", "")}</span>
         </span>
-        <span className="label-xs shrink-0 opacity-60">{topic.source}</span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          {media ? <PlatformTag platform={media.platform} /> : null}
+          {assignee ? (
+            <span
+              title={`Assigned to ${assignee}`}
+              className="bg-surface text-foreground grid h-4 min-w-4 place-items-center rounded-[2px] px-1 text-[10px] font-medium uppercase"
+            >
+              {assignee.slice(0, 1)}
+            </span>
+          ) : null}
+          <span className="label-xs opacity-60">{topic.source}</span>
+        </span>
       </div>
-      <h3 className="text-[13.5px] leading-snug font-medium">{topic.title}</h3>
+      <div className="flex items-start gap-2.5">
+        {media?.src ? (
+          <Thumb src={media.src} shape={media.platform === "yt" ? "wide" : "tall"} alt="" />
+        ) : null}
+        <h3 className="min-w-0 text-[13.5px] leading-snug font-medium">{topic.title}</h3>
+      </div>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {topic.startTime && topic.endTime ? (
           <span className="hair num text-foreground rounded-[2px] px-1.5 py-0.5 text-[11px] leading-4">
@@ -59,13 +107,23 @@ function TopicCard({
   );
 }
 
-function DraggableCard({ topic, channel }: { topic: Topic; channel: Channel | undefined }) {
+function DraggableCard({
+  topic,
+  channel,
+  onOpen,
+}: {
+  topic: Topic;
+  channel: Channel | undefined;
+  onOpen: (id: string) => void;
+}) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: topic.id });
   return (
     <div
       ref={setNodeRef}
       {...listeners}
       {...attributes}
+      // A drag needs 4px of movement, so a plain click still opens the card.
+      onClick={() => onOpen(topic.id)}
       className={cn("cursor-grab touch-none outline-none", isDragging && "opacity-30")}
     >
       <TopicCard topic={topic} channel={channel} />
@@ -78,11 +136,13 @@ function Column({
   label,
   items,
   channelFor,
+  onOpen,
 }: {
   id: ColumnId;
   label: string;
   items: Topic[];
   channelFor: (id: string) => Channel | undefined;
+  onOpen: (id: string) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
   return (
@@ -99,7 +159,7 @@ function Column({
         )}
       >
         {items.map((t) => (
-          <DraggableCard key={t.id} topic={t} channel={channelFor(t.channelId)} />
+          <DraggableCard key={t.id} topic={t} channel={channelFor(t.channelId)} onOpen={onOpen} />
         ))}
         {items.length === 0 ? (
           <p className="text-muted-foreground px-2 py-6 text-[12px]">Drop topics here</p>
@@ -110,9 +170,11 @@ function Column({
 }
 
 export function TopicsPage() {
-  const { scope, setScope, channels, channelById } = useScope();
+  const { scope, setScope, channels, channelById, loading } = useScope();
   const { data, isLoading } = useWorkspace();
   const move = useMoveTopic();
+  const search = useSearch({ strict: false }) as TopicsSearch;
+  const navigate = useNavigate();
   const [minScore, setMinScore] = useState(0);
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -121,6 +183,15 @@ export function TopicsPage() {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => setMounted(true), []);
+  // Links like /topics?generate=1 (empty state, quick search) open the generator.
+  useEffect(() => {
+    if (search.generate) setOpen(true);
+  }, [search.generate]);
+
+  const drawerTopic = data.topics.find((t) => t.id === search.topic) ?? null;
+  const openTopic = (id: string) =>
+    void navigate({ to: "/topics", search: { topic: id }, replace: true });
+  const closeTopic = () => void navigate({ to: "/topics", search: {}, replace: true });
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
@@ -146,6 +217,15 @@ export function TopicsPage() {
   }
 
   const active = data.topics.find((t) => t.id === activeId);
+
+  if (!loading && channels.length === 0) {
+    return (
+      <div>
+        <PageHeader title="Topics" meta="No channels yet" />
+        <EmptyWorkspace />
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -223,6 +303,7 @@ export function TopicsPage() {
                   label={col.label}
                   items={filtered.filter((t) => t.column === col.id)}
                   channelFor={channelById}
+                  onOpen={openTopic}
                 />
               ))}
             </div>
@@ -260,15 +341,21 @@ export function TopicsPage() {
       )}
 
       <section className="mt-14">
-        <SectionTitle aside="Drag cards between columns">Pipeline notes</SectionTitle>
+        <SectionTitle aside="Drag cards between columns · click to open">Pipeline notes</SectionTitle>
         <p className="text-muted-foreground max-w-[62ch] text-[13px] leading-relaxed">
           Scores are an estimated hook strength from 0 to 100 based on search velocity and title
-          pattern. Anything above 85 is worth pulling forward in the schedule.
+          pattern. Anything above 85 is worth pulling forward in the schedule. The hooks that
+          actually performed are collected in the{" "}
+          <Link to="/insights" className="text-lime underline hover:opacity-80">
+            hook library
+          </Link>
+          .
         </p>
       </section>
 
       <GenerateTopicsDialog open={open} onOpenChange={setOpen} />
       <FindClipsDialog open={finderOpen} onOpenChange={setFinderOpen} />
+      {drawerTopic ? <TopicDrawer topic={drawerTopic} onClose={closeTopic} /> : null}
     </div>
   );
 }

@@ -7,13 +7,20 @@ import { useAddChannel, useWorkspace } from "@/hooks/use-workspace";
 import {
   ChannelDot,
   Chip,
+  EmptyWorkspace,
   Label,
   PageHeader,
+  PlatformTag,
   ProgressBar,
   SectionTitle,
   Score,
   Sparkline,
+  Thumb,
 } from "@/components/ui-kit";
+import { TikTokBlock } from "@/components/TikTokBlock";
+import { youtubeThumbnail } from "@/lib/links";
+import { readDefaultWeeklyTarget } from "@/lib/preferences";
+import type { ChannelsSearch } from "@/lib/search-params";
 import { compact, full, shortDate } from "@/lib/format";
 import { useScope } from "@/components/channel-scope";
 import {
@@ -258,6 +265,7 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
         </div>
 
         <ConnectionBlock channel={channel} />
+        <TikTokBlock channel={channel} />
 
         <div className="grid grid-cols-3 gap-px bg-[var(--border)]">
 
@@ -407,13 +415,23 @@ function DetailPanel({ channel, onClose }: { channel: Channel; onClose: () => vo
                   key={c.id}
                   className="hair-b grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-2.5"
                 >
-                  <div className="min-w-0">
-                    <div className="truncate text-[13px]">{c.title}</div>
-                    <div className="text-muted-foreground mt-1 text-[11.5px]">
-                      {shortDate(c.postedAt)}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Thumb
+                      src={c.youtubeVideoId ? youtubeThumbnail(c.youtubeVideoId) : null}
+                      shape="wide"
+                      alt=""
+                    />
+                    <div className="min-w-0">
+                      <div className="truncate text-[13px]">{c.title}</div>
+                      <div className="text-muted-foreground mt-1 flex items-center gap-2 text-[11.5px]">
+                        <PlatformTag platform="yt" />
+                        {shortDate(c.postedAt)}
+                      </div>
                     </div>
                   </div>
-                  <span className="num text-[15px]">{compact(c.views)}</span>
+                  <span className="num text-[15px]" title="All-time views">
+                    {compact(c.lifetimeViews)}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -455,7 +473,7 @@ function AddChannelForm({ onClose }: { onClose: () => void }) {
   const [niche, setNiche] = useState("");
   const [audience, setAudience] = useState("");
   const [clipStyle, setClipStyle] = useState("");
-  const [target, setTarget] = useState(8);
+  const [target, setTarget] = useState(() => readDefaultWeeklyTarget());
   const [error, setError] = useState<string | null>(null);
   const addChannel = useAddChannel();
 
@@ -594,6 +612,33 @@ function AddChannelForm({ onClose }: { onClose: () => void }) {
   );
 }
 
+/**
+ * Avatar image with a letter fallback. The bundled avatar lives on Lovable's
+ * asset host, which other hosts can't serve, so a failed load must degrade.
+ */
+function ChannelAvatar({ channel }: { channel: Channel }) {
+  const [failed, setFailed] = useState(false);
+  if (channel.avatarUrl && !failed) {
+    return (
+      <img
+        src={channel.avatarUrl}
+        alt={`${channel.name} channel avatar`}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="h-8 w-8 shrink-0 rounded-[2px] object-cover"
+      />
+    );
+  }
+  return (
+    <span
+      className="num grid h-8 w-8 shrink-0 place-items-center text-[15px]"
+      style={{ background: `${channel.color}1f`, color: channel.color }}
+    >
+      {channel.name[0]}
+    </span>
+  );
+}
+
 function RowStatus({ channel }: { channel: Channel }) {
   const connection = useConnectionFor(channel.id);
   const { connect, error, fallbackUrl, isPending } = useConnectFlow();
@@ -677,15 +722,19 @@ function RowStatus({ channel }: { channel: Channel }) {
 }
 
 export function ChannelsPage() {
-  const { activeChannels, channels } = useScope();
+  const { activeChannels, channels, loading } = useScope();
   const { data: workspace } = useWorkspace();
-  const search = useSearch({ strict: false }) as {
-    yt?: string;
-    channel?: string;
-    reason?: string;
-  };
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  const search = useSearch({ strict: false }) as ChannelsSearch;
+  const [openId, setOpenId] = useState<string | null>(search.open ?? null);
+  const [adding, setAdding] = useState(Boolean(search.add));
+
+  // Links from quick search / the empty state open a panel or the add form.
+  useEffect(() => {
+    if (search.open) setOpenId(search.open);
+  }, [search.open]);
+  useEffect(() => {
+    if (search.add) setAdding(true);
+  }, [search.add]);
   const open = channels.find((c) => c.id === openId) ?? null;
   const { data: connections } = useYoutubeConnections();
   const refreshAll = useSyncAllChannels();
@@ -770,15 +819,32 @@ export function ChannelsPage() {
           {search.reason ?? "Could not complete the connection."}
         </p>
       ) : null}
+      {search.tt === "connected" ? (
+        <p className="text-muted-foreground mb-4 text-[12.5px]">
+          TikTok connected — followers and recent videos are syncing.
+        </p>
+      ) : null}
+      {search.tt === "error" ? (
+        <p className="text-danger mb-4 text-[12.5px]">
+          {search.reason ?? "Could not complete the TikTok connection."}
+        </p>
+      ) : null}
+
+      {!loading && channels.length === 0 && !adding ? (
+        <div className="mb-8">
+          <EmptyWorkspace />
+        </div>
+      ) : null}
 
       <div className="hair overflow-x-auto">
-        <table className="w-full min-w-[980px] border-collapse text-left">
+        <table className="w-full min-w-[1100px] border-collapse text-left">
           <thead>
             <tr className="hair-b bg-surface">
               {[
                 "Channel",
                 "Niche",
                 "YouTube",
+                "TikTok",
                 "Subscribers",
                 "Views 30d",
                 "This week",
@@ -801,21 +867,7 @@ export function ChannelsPage() {
                 <td className="px-4 py-3.5">
                   <div className="flex items-center gap-3">
                     <ChannelDot color={c.color} />
-                    {c.avatarUrl ? (
-                      <img
-                        src={c.avatarUrl}
-                        alt={`${c.name} channel avatar`}
-                        loading="lazy"
-                        className="h-8 w-8 shrink-0 rounded-[2px] object-cover"
-                      />
-                    ) : (
-                      <span
-                        className="num grid h-8 w-8 shrink-0 place-items-center text-[15px]"
-                        style={{ background: `${c.color}1f`, color: c.color }}
-                      >
-                        {c.name[0]}
-                      </span>
-                    )}
+                    <ChannelAvatar channel={c} />
                     <span className="min-w-0">
                       <span className="block truncate text-[13.5px]">{c.handle}</span>
                       <span className="text-muted-foreground block truncate text-[11.5px]">
@@ -829,6 +881,16 @@ export function ChannelsPage() {
                 </td>
                 <td className="max-w-[180px] px-4 py-3.5">
                   <RowStatus channel={c} />
+                </td>
+                <td className="px-4 py-3.5">
+                  {c.tiktok ? (
+                    <span className="block">
+                      <span className="block truncate text-[12.5px]">{c.tiktok.handle}</span>
+                      <span className="num text-[15px]">{compact(c.tiktok.followers)}</span>
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground text-[12px]">Not tracked</span>
+                  )}
                 </td>
 
                 <td className="num px-4 py-3.5 text-[17px]">{compact(c.subscribers)}</td>

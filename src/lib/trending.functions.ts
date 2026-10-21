@@ -103,14 +103,15 @@ export const fetchTrending = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<TrendingResult> => {
     const { supabase, userId } = context;
 
+    // Row-level security only returns channels in the caller's workspace.
     const { data: channel, error: channelError } = await supabase
       .from("channels")
-      .select("id, user_id, niche, clip_style, region")
+      .select("id, niche, clip_style, region")
       .eq("id", data.channelId)
       .maybeSingle();
 
     if (channelError) return { ok: false, error: "Could not load that channel." };
-    if (!channel || channel.user_id !== userId) {
+    if (!channel) {
       return { ok: false, error: "You do not have access to that channel." };
     }
 

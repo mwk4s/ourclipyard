@@ -59,17 +59,22 @@ function oauthOrigin(): string {
 }
 
 
-/** Lists connection status for the caller's channels — never any tokens. */
+/** Lists connection status for the caller's workspace channels — never any tokens. */
 export const listYoutubeConnections = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<ConnectionSummary[]> => {
+    // The user-scoped client only returns channels in the caller's workspace.
+    const { data: channels } = await context.supabase.from("channels").select("id");
+    const ids = (channels ?? []).map((row) => row.id);
+    if (ids.length === 0) return [];
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("youtube_connections")
       .select(
         "channel_id, google_channel_title, last_synced_at, sync_error, connected_at, has_refresh_token",
       )
-      .eq("user_id", context.userId);
+      .in("channel_id", ids);
 
     if (error || !data) return [];
     return data.map((row) => ({
@@ -102,11 +107,11 @@ export const startYoutubeOAuth = createServerFn({ method: "POST" })
 
     const { data: channel } = await context.supabase
       .from("channels")
-      .select("id, user_id")
+      .select("id")
       .eq("id", data.channelId)
       .maybeSingle();
 
-    if (!channel || channel.user_id !== context.userId) {
+    if (!channel) {
       return { ok: false, error: "You do not have access to that channel." };
     }
 
@@ -143,12 +148,18 @@ export const disconnectYoutube = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => channelInput.parse(data))
   .handler(async ({ data, context }): Promise<SimpleResult> => {
+    const { data: channel } = await context.supabase
+      .from("channels")
+      .select("id")
+      .eq("id", data.channelId)
+      .maybeSingle();
+    if (!channel) return { ok: false, error: "You do not have access to that channel." };
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("youtube_connections")
       .delete()
-      .eq("channel_id", data.channelId)
-      .eq("user_id", context.userId);
+      .eq("channel_id", data.channelId);
     if (error) return { ok: false, error: "Could not disconnect that channel." };
     return { ok: true };
   });
@@ -158,16 +169,23 @@ export const syncChannelAnalytics = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => syncInput.parse(data))
   .handler(async ({ data, context }): Promise<SyncResult> => {
+    const { data: channel } = await context.supabase
+      .from("channels")
+      .select("id")
+      .eq("id", data.channelId)
+      .maybeSingle();
+    if (!channel) return { ok: false, error: "You do not have access to that channel." };
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { syncChannel } = await import("@/lib/youtube-sync.server");
 
     const { data: connection } = await supabaseAdmin
       .from("youtube_connections")
-      .select("id, user_id")
+      .select("id")
       .eq("channel_id", data.channelId)
       .maybeSingle();
 
-    if (!connection || connection.user_id !== context.userId) {
+    if (!connection) {
       return { ok: false, error: "This channel is not connected." };
     }
 

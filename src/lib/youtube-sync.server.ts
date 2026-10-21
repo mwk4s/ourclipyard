@@ -217,7 +217,118 @@ interface ChannelListResponse {
 }
 
 interface VideoListResponse {
-  items?: { id?: string; snippet?: { title?: string; publishedAt?: string } }[];
+  items?: {
+    id?: string;
+    snippet?: { title?: string; publishedAt?: string };
+    statistics?: { viewCount?: string; likeCount?: string; commentCount?: string };
+  }[];
+}
+
+interface UploadsResponse {
+  items?: { contentDetails?: { relatedPlaylists?: { uploads?: string } } }[];
+}
+
+interface PlaylistItemsResponse {
+  items?: { contentDetails?: { videoId?: string } }[];
+}
+
+interface VideoInfo {
+  title: string;
+  publishedAt: string | null;
+  views: number;
+  likes: number;
+  comments: number;
+}
+
+const DATA_API = "https://www.googleapis.com/youtube/v3";
+
+/** The channel's newest uploads (ids only), read with its own token. */
+async function fetchRecentUploads(accessToken: string, max = 25): Promise<string[]> {
+  const auth = { headers: { Authorization: `Bearer ${accessToken}` } };
+  const channelRes = await fetch(`${DATA_API}/channels?part=contentDetails&mine=true`, auth);
+  if (!channelRes.ok) return [];
+  const uploads = ((await channelRes.json()) as UploadsResponse).items?.[0]?.contentDetails
+    ?.relatedPlaylists?.uploads;
+  if (!uploads) return [];
+  const listRes = await fetch(
+    `${DATA_API}/playlistItems?part=contentDetails&maxResults=${max}&playlistId=${encodeURIComponent(uploads)}`,
+    auth,
+  );
+  if (!listRes.ok) return [];
+  return (((await listRes.json()) as PlaylistItemsResponse).items ?? [])
+    .map((item) => item.contentDetails?.videoId ?? "")
+    .filter((id) => id.length > 0);
+}
+
+/**
+ * Titles, exact publish times and lifetime numbers. Uses the channel's own
+ * token, so no separate API key is needed.
+ */
+async function fetchVideoDetails(accessToken: string, ids: string[]): Promise<Map<string, VideoInfo>> {
+  const result = new Map<string, VideoInfo>();
+  for (let i = 0; i < ids.length; i += 50) {
+    const batch = ids.slice(i, i + 50);
+    const res = await fetch(`${DATA_API}/videos?part=snippet,statistics&id=${batch.join(",")}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!res.ok) {
+      console.error(`[youtube] videos.list failed [${res.status}]`);
+      continue;
+    }
+    for (const item of ((await res.json()) as VideoListResponse).items ?? []) {
+      if (!item.id) continue;
+      result.set(item.id, {
+        title: item.snippet?.title ?? item.id,
+        publishedAt: item.snippet?.publishedAt ?? null,
+        views: Number(item.statistics?.viewCount ?? 0),
+        likes: Number(item.statistics?.likeCount ?? 0),
+        comments: Number(item.statistics?.commentCount ?? 0),
+      });
+    }
+  }
+  return result;
+}
+
+/** One lifetime-views snapshot per clip per day, the basis of first-day estimates. */
+async function recordSnapshots(channelId: string, details: Map<string, VideoInfo>): Promise<void> {
+  if (details.size === 0) return;
+  const { data: rows } = await supabaseAdmin
+    .from("clips")
+    .select("id, youtube_video_id")
+    .eq("channel_id", channelId)
+    .in("youtube_video_id", [...details.keys()]);
+  const takenAt = new Date().toISOString();
+  const snapshots = (rows ?? []).flatMap((row) => {
+    const info = details.get(row.youtube_video_id ?? "");
+    return info
+      ? [{ clip_id: row.id, channel_id: channelId, taken_at: takenAt, date: takenAt.slice(0, 10), views: info.views }]
+      : [];
+  });
+  if (snapshots.length === 0) return;
+  const { error } = await supabaseAdmin
+    .from("clip_snapshots")
+    .upsert(snapshots, { onConflict: "clip_id,date" });
+  if (error) console.error(`[youtube] could not store snapshots: ${error.message}`);
+}
+
+/** Connects synced clips to the topics they were posted from ("Mark as posted" links). */
+async function linkPostedTopics(channelId: string): Promise<void> {
+  const { data: topics } = await supabaseAdmin
+    .from("topics")
+    .select("id, posted_url")
+    .eq("channel_id", channelId)
+    .not("posted_url", "is", null);
+  const { youtubeVideoId } = await import("@/lib/links");
+  for (const topic of topics ?? []) {
+    const videoId = youtubeVideoId(topic.posted_url ?? "");
+    if (!videoId) continue;
+    await supabaseAdmin
+      .from("clips")
+      .update({ topic_id: topic.id })
+      .eq("channel_id", channelId)
+      .eq("youtube_video_id", videoId)
+      .is("topic_id", null);
+  }
 }
 
 /** Fetches the connected channel's own id + title with a user access token. */
@@ -361,7 +472,8 @@ export async function syncChannel(channelId: string, days: number): Promise<Sync
     return { ok: false, error: "Could not store the synced numbers" };
   }
 
-  // Per-video performance.
+  // Per-video performance: the window's top videos from analytics, plus every
+  // recent upload so a new clip is tracked from its first day.
   let videos = 0;
   const perVideo = await getReport(accessToken, {
     ids,
@@ -373,47 +485,67 @@ export async function syncChannel(channelId: string, days: number): Promise<Sync
     sort: "-views",
   });
 
-  if (perVideo.ok && perVideo.rows.length > 0) {
-    const videoIds = perVideo.rows.map((r) => String(r[0] ?? "")).filter((v) => v.length > 0);
-    const apiKey = process.env["YOUTUBE_API_KEY"];
-    const meta = new Map<string, { title: string; publishedAt: string }>();
-
-    if (apiKey && videoIds.length > 0) {
-      const metaRes = await fetch(
-        `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${videoIds.join(",")}&key=${encodeURIComponent(apiKey)}`,
-      );
-      if (metaRes.ok) {
-        const payload = (await metaRes.json()) as VideoListResponse;
-        for (const item of payload.items ?? []) {
-          if (!item.id) continue;
-          meta.set(item.id, {
-            title: item.snippet?.title ?? item.id,
-            publishedAt: (item.snippet?.publishedAt ?? endDate).slice(0, 10),
-          });
-        }
-      }
-    }
-
-    const clipRows = perVideo.rows.map((row) => {
+  const analytics = new Map<string, { views: number; avgPct: number; subsGained: number }>();
+  if (perVideo.ok) {
+    for (const row of perVideo.rows) {
       const videoId = String(row[0] ?? "");
-      const info = meta.get(videoId);
-      return {
-        user_id: connection.user_id,
-        channel_id: connection.channel_id,
-        youtube_video_id: videoId,
-        title: info?.title ?? videoId,
-        posted_at: info?.publishedAt ?? endDate,
+      if (!videoId) continue;
+      analytics.set(videoId, {
         views: Number(row[1] ?? 0),
-        average_view_percentage: Number(row[2] ?? 0),
-        subscribers_gained: Number(row[3] ?? 0),
-      };
-    });
+        avgPct: Number(row[2] ?? 0),
+        subsGained: Number(row[3] ?? 0),
+      });
+    }
+  }
 
+  const recent = await fetchRecentUploads(accessToken);
+  const videoIds = [...new Set([...analytics.keys(), ...recent])];
+  const details = await fetchVideoDetails(accessToken, videoIds);
+  const windowStart = Date.now() - days * 86_400_000;
+
+  const analyticsRows = [];
+  const recentRows = [];
+  for (const videoId of videoIds) {
+    const info = details.get(videoId);
+    const stats = analytics.get(videoId);
+    const publishedAt = info?.publishedAt ?? null;
+    const base = {
+      user_id: connection.user_id,
+      channel_id: connection.channel_id,
+      youtube_video_id: videoId,
+      title: info?.title ?? videoId,
+      posted_at: (publishedAt ?? endDate).slice(0, 10),
+      published_at: publishedAt,
+      lifetime_views: info?.views ?? stats?.views ?? 0,
+      likes: info?.likes ?? 0,
+      comments: info?.comments ?? 0,
+    };
+    if (stats) {
+      analyticsRows.push({
+        ...base,
+        views: stats.views,
+        average_view_percentage: stats.avgPct,
+        subscribers_gained: stats.subsGained,
+      });
+    } else if (publishedAt && Date.parse(publishedAt) >= windowStart) {
+      // Not in the analytics top list yet: lifetime views are its window views.
+      recentRows.push({ ...base, views: info?.views ?? 0 });
+    }
+  }
+
+  // Two batches with uniform columns, so a recent-only row never wipes
+  // analytics numbers stored earlier.
+  for (const batch of [analyticsRows, recentRows]) {
+    if (batch.length === 0) continue;
     const { error } = await supabaseAdmin
       .from("clips")
-      .upsert(clipRows, { onConflict: "channel_id,youtube_video_id" });
-    if (!error) videos = clipRows.length;
+      .upsert(batch, { onConflict: "channel_id,youtube_video_id" });
+    if (error) console.error(`[youtube] could not store clips: ${error.message}`);
+    else videos += batch.length;
   }
+
+  await recordSnapshots(connection.channel_id, details);
+  await linkPostedTopics(connection.channel_id);
 
   const syncedAt = new Date().toISOString();
   await supabaseAdmin

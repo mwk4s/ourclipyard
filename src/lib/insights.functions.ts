@@ -55,15 +55,16 @@ export const adaptTitleForChannel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => adaptInput.parse(data))
   .handler(async ({ data, context }): Promise<AdaptResult> => {
-    const { supabase, userId } = context;
+    const { supabase } = context;
+    // Row-level security only returns channels in the caller's workspace.
     const { data: channels } = await supabase
       .from("channels")
-      .select("id, user_id, handle, niche, audience, clip_style")
+      .select("id, handle, niche, audience, clip_style")
       .in("id", [data.fromChannelId, data.toChannelId]);
 
     const from = (channels ?? []).find((c) => c.id === data.fromChannelId);
     const to = (channels ?? []).find((c) => c.id === data.toChannelId);
-    if (!from || !to || from.user_id !== userId || to.user_id !== userId) {
+    if (!from || !to) {
       return { ok: false, error: "You do not have access to those channels." };
     }
 

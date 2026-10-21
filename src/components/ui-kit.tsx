@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import { compact, delta } from "@/lib/format";
 
@@ -59,13 +60,19 @@ export function StatTile({
   value,
   raw,
   deltaValue,
+  deltaLabel = "vs prev period",
+  note,
   suffix,
   live = false,
 }: {
   label: string;
-  value: string;
-  raw?: string;
-  deltaValue: number;
+  value: ReactNode;
+  raw?: ReactNode;
+  /** Percent change; null when there is nothing to compare with. */
+  deltaValue: number | null;
+  deltaLabel?: string;
+  /** Replaces the change line entirely, for tiles with no earlier period. */
+  note?: string;
   suffix?: string;
   live?: boolean;
 }) {
@@ -86,11 +93,137 @@ export function StatTile({
       </div>
 
       <div className="mt-3 flex items-baseline gap-2">
-        <Delta value={deltaValue} />
-        <span className="text-muted-foreground text-[12px]">vs prev period</span>
+        {note ? (
+          <span className="text-muted-foreground text-[12px]">{note}</span>
+        ) : deltaValue === null ? (
+          <span className="text-muted-foreground text-[12px]">No earlier data yet</span>
+        ) : (
+          <>
+            <Delta value={deltaValue} />
+            <span className="text-muted-foreground text-[12px]">{deltaLabel}</span>
+          </>
+        )}
       </div>
       {raw ? <div className="text-muted-foreground mt-1 text-[12px] tabular-nums">{raw}</div> : null}
     </div>
+  );
+}
+
+/** Percent change, or null when there is no earlier value to compare with. */
+export function percentChange(current: number, previous: number): number | null {
+  if (previous <= 0) return null;
+  return Math.round(((current - previous) / previous) * 1000) / 10;
+}
+
+/** A number that eases to its new value when it changes (instant with reduced motion). */
+export function AnimatedNumber({
+  value,
+  format = compact,
+}: {
+  value: number;
+  format?: (n: number) => string;
+}) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+
+  useEffect(() => {
+    const start = from.current;
+    const end = value;
+    if (start === end) return;
+    const reduce =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      from.current = end;
+      setShown(end);
+      return;
+    }
+    let frame = 0;
+    const begin = performance.now();
+    const duration = 500;
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - begin) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setShown(start + (end - start) * eased);
+      if (progress < 1) frame = requestAnimationFrame(tick);
+      else from.current = end;
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      from.current = end;
+    };
+  }, [value]);
+
+  return <span className="tabular-nums">{format(Math.round(shown))}</span>;
+}
+
+/** Tiny uppercase platform marker — no extra colour, so lime stays the only accent. */
+export function PlatformTag({ platform }: { platform: "yt" | "tt" }) {
+  return (
+    <span
+      title={platform === "yt" ? "YouTube" : "TikTok"}
+      className="hair text-muted-foreground inline-flex shrink-0 items-center rounded-[2px] px-1 py-px text-[9.5px] leading-3 font-medium tracking-[0.12em] uppercase"
+    >
+      {platform === "yt" ? "YT" : "TT"}
+    </span>
+  );
+}
+
+/** Video thumbnail: wide for YouTube, upright for TikTok. Hides itself if the image fails. */
+export function Thumb({
+  src,
+  shape,
+  alt,
+}: {
+  src: string | null;
+  shape: "wide" | "tall";
+  alt: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return null;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className={cn(
+        "bg-raised shrink-0 rounded-[2px] object-cover",
+        shape === "wide" ? "h-9 w-16" : "h-12 w-[27px]",
+      )}
+    />
+  );
+}
+
+/** Shown instead of empty dashboards until the first channel exists. */
+export function EmptyWorkspace() {
+  const steps = [
+    { n: "01", title: "Add a channel", hint: "Handle, niche and weekly target.", to: "/channels", search: { add: "1" } },
+    { n: "02", title: "Connect YouTube", hint: "Pulls real views and subscribers.", to: "/channels", search: {} },
+    { n: "03", title: "Generate topics", hint: "AI ideas grounded in what's trending.", to: "/topics", search: { generate: "1" } },
+  ] as const;
+  return (
+    <section className="hair bg-surface p-5 sm:p-8">
+      <div className="label-xs">Get started</div>
+      <h2 className="display mt-2 text-2xl font-semibold sm:text-3xl">Three steps to a live dashboard</h2>
+      <ol className="mt-6 grid gap-px bg-[var(--border)] sm:grid-cols-3">
+        {steps.map((step) => (
+          <li key={step.n} className="bg-surface">
+            <Link
+              to={step.to}
+              search={step.search}
+              className="transition-editorial hover:bg-raised block h-full p-4"
+            >
+              <span className="num text-lime text-[28px] leading-none">{step.n}</span>
+              <span className="mt-3 block text-[14px] font-medium">{step.title}</span>
+              <span className="text-muted-foreground mt-1 block text-[12.5px]">{step.hint}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

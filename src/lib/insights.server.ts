@@ -85,10 +85,11 @@ export async function analyzeChannel(
 ): Promise<AnalyzeOutcome> {
   const { data: channel } = await supabaseAdmin
     .from("channels")
-    .select("id, user_id, handle, niche, audience, clip_style")
+    .select("id, handle, niche, audience, clip_style")
     .eq("id", channelId)
     .maybeSingle();
-  if (!channel || channel.user_id !== userId) {
+  const { userCanAccessChannel } = await import("@/lib/access.server");
+  if (!channel || !(await userCanAccessChannel(userId, channelId))) {
     return { ok: false, error: "You do not have access to that channel." };
   }
 
@@ -216,11 +217,13 @@ export async function calibrateChannel(
   const mature = clips.filter((c) => c.postedAt <= weekAgo);
   if (mature.length === 0) return { scored: 0 };
 
+  const { userCanAccessChannel } = await import("@/lib/access.server");
+  if (!(await userCanAccessChannel(userId, channelId))) return { scored: 0 };
+
   const { data: topicRows } = await supabaseAdmin
     .from("topics")
     .select("id, title, score")
-    .eq("channel_id", channelId)
-    .eq("user_id", userId);
+    .eq("channel_id", channelId);
 
   let scored = 0;
   for (const topic of topicRows ?? []) {

@@ -103,39 +103,38 @@ function LoginPage() {
 
   return (
     <div className="flex min-h-screen w-full flex-col justify-between px-5 py-8 sm:px-10 lg:px-16">
-      <header className="flex items-baseline justify-between">
-        <div>
-          <div className="display text-[15px] font-semibold tracking-[0.22em]">CLIPYARD</div>
-          <div className="text-muted-foreground mt-1 text-[11px] tracking-[0.14em] uppercase">
-            Clip planning
+      <header className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <img src="/icon.svg" alt="" width={28} height={28} className="rounded-[3px]" />
+          <div>
+            <div className="display text-[15px] font-semibold tracking-[0.22em]">CLIPYARD</div>
+            <div className="text-muted-foreground mt-1 text-[11px] tracking-[0.14em] uppercase">
+              Clip planning
+            </div>
           </div>
         </div>
-        <div className="text-muted-foreground text-[11px] tracking-[0.14em] uppercase">
+        <div className="text-muted-foreground hidden text-[11px] tracking-[0.14em] uppercase sm:block">
           Private workspace
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[900px] py-14">
+      <main className="mx-auto w-full max-w-[960px] py-14">
         <div className="grid gap-10 lg:grid-cols-[1fr_360px] lg:gap-16">
-          <div className="hidden lg:block">
-            <h1 className="display text-[52px] leading-[0.95] font-semibold tracking-[-0.03em]">
-              Sign in
+          <div>
+            <div className="label-xs text-lime">ourclipyard.space</div>
+            <h1 className="display mt-3 text-[44px] leading-[0.9] font-semibold tracking-[-0.04em] sm:text-[72px]">
+              CLIPYARD
             </h1>
-            <p className="text-muted-foreground mt-5 max-w-[38ch] text-[14px] leading-relaxed">
-              Access is invite-only. Accounts are created by the workspace owner — there is no
-              public registration.
+            <p className="text-muted-foreground mt-5 max-w-[40ch] text-[14px] leading-relaxed">
+              Plan, post and measure clips across YouTube and TikTok. Access is invite-only —
+              accounts are created by the workspace owner.
             </p>
           </div>
 
           <div className="hair bg-surface p-6">
-            <h2 className="display text-[22px] font-semibold tracking-[-0.02em] lg:hidden">
-              Sign in
-            </h2>
+            <h2 className="display text-[22px] font-semibold tracking-[-0.02em]">Sign in</h2>
 
-            <form
-              onSubmit={handleSignIn}
-              className="mt-5 flex flex-col gap-4 lg:mt-0"
-            >
+            <form onSubmit={handleSignIn} className="mt-5 flex flex-col gap-4">
               <div className="flex flex-col gap-2">
                 <Label>Username</Label>
                 <input
@@ -191,8 +190,14 @@ function LoginPage() {
         </div>
       </main>
 
-      <footer className="text-muted-foreground text-[11px] tracking-[0.1em] uppercase">
-        Invite only · v0.1
+      <footer className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-[11px] tracking-[0.1em] uppercase">
+        <span>Invite only · ourclipyard.space</span>
+        <a href="/privacy" className="hover:text-foreground transition-editorial">
+          Privacy
+        </a>
+        <a href="/terms" className="hover:text-foreground transition-editorial">
+          Terms
+        </a>
       </footer>
     </div>
   );

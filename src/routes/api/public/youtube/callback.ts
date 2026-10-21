@@ -79,13 +79,13 @@ export const Route = createFileRoute("/api/public/youtube/callback")({
           .maybeSingle();
 
         // Guard against linking the same YouTube account to two workspace
-        // channels, which would duplicate the same numbers in both.
+        // channels (by any member), which would duplicate the same numbers.
         const { data: takenBy } = await supabaseAdmin
           .from("youtube_connections")
           .select("channel_id")
-          .eq("user_id", stateRow.user_id)
           .eq("google_channel_id", own.id)
           .neq("channel_id", stateRow.channel_id)
+          .limit(1)
           .maybeSingle();
 
         if (takenBy) {

@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
- * Weekly cron target. Rebuilds pattern insights and recalibrates predicted
- * scores per channel, staggered so Gemini is not hit in one burst.
- * Requires the shared cron secret.
+ * Weekly cron target (Mondays). Rebuilds pattern insights and recalibrates
+ * predicted scores per channel, staggered so Gemini is not hit in one burst,
+ * then posts last week's summary to Discord. Requires the shared cron secret.
  */
 export const Route = createFileRoute("/api/public/insights/weekly")({
   server: {
@@ -22,9 +22,11 @@ export const Route = createFileRoute("/api/public/insights/weekly")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { analyzeChannel, calibrateChannel } = await import("@/lib/insights.server");
 
+        // Channels without a workspace are leftovers nobody can see; skip them.
         const { data: channels, error } = await supabaseAdmin
           .from("channels")
-          .select("id, user_id");
+          .select("id, user_id")
+          .not("workspace_id", "is", null);
         if (error) return new Response("Could not list channels", { status: 500 });
 
         let analysed = 0;
@@ -40,7 +42,10 @@ export const Route = createFileRoute("/api/public/insights/weekly")({
           calibrated += result.scored;
         }
 
-        return Response.json({ analysed, skipped, calibrated });
+        const { sendWeeklyReport } = await import("@/lib/alerts.server");
+        const reported = await sendWeeklyReport();
+
+        return Response.json({ analysed, skipped, calibrated, reported });
       },
     },
   },

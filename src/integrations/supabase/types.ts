@@ -92,6 +92,7 @@ export type Database = {
           region: string
           user_id: string
           weekly_target: number
+          workspace_id: string | null
           youtube_channel_id: string | null
         }
         Insert: {
@@ -106,6 +107,7 @@ export type Database = {
           region?: string
           user_id: string
           weekly_target?: number
+          workspace_id?: string | null
           youtube_channel_id?: string | null
         }
         Update: {
@@ -120,16 +122,63 @@ export type Database = {
           region?: string
           user_id?: string
           weekly_target?: number
+          workspace_id?: string | null
           youtube_channel_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "channels_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clip_snapshots: {
+        Row: {
+          channel_id: string
+          clip_id: string
+          date: string
+          id: string
+          taken_at: string
+          views: number
+        }
+        Insert: {
+          channel_id: string
+          clip_id: string
+          date?: string
+          id?: string
+          taken_at?: string
+          views?: number
+        }
+        Update: {
+          channel_id?: string
+          clip_id?: string
+          date?: string
+          id?: string
+          taken_at?: string
+          views?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clip_snapshots_clip_id_fkey"
+            columns: ["clip_id"]
+            isOneToOne: false
+            referencedRelation: "clips"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       clips: {
         Row: {
           average_view_percentage: number
           channel_id: string
+          comments: number
           created_at: string
           id: string
+          lifetime_views: number
+          likes: number
           posted_at: string
           published_at: string | null
           subscribers_gained: number
@@ -142,8 +191,11 @@ export type Database = {
         Insert: {
           average_view_percentage?: number
           channel_id: string
+          comments?: number
           created_at?: string
           id?: string
+          lifetime_views?: number
+          likes?: number
           posted_at?: string
           published_at?: string | null
           subscribers_gained?: number
@@ -156,8 +208,11 @@ export type Database = {
         Update: {
           average_view_percentage?: number
           channel_id?: string
+          comments?: number
           created_at?: string
           id?: string
+          lifetime_views?: number
+          likes?: number
           posted_at?: string
           published_at?: string | null
           subscribers_gained?: number
@@ -222,14 +277,55 @@ export type Database = {
           },
         ]
       }
+      topic_comments: {
+        Row: {
+          author_name: string
+          body: string
+          channel_id: string
+          created_at: string
+          id: string
+          topic_id: string
+          user_id: string
+        }
+        Insert: {
+          author_name?: string
+          body: string
+          channel_id: string
+          created_at?: string
+          id?: string
+          topic_id: string
+          user_id?: string
+        }
+        Update: {
+          author_name?: string
+          body?: string
+          channel_id?: string
+          created_at?: string
+          id?: string
+          topic_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "topic_comments_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       topics: {
         Row: {
+          assigned_to: string | null
           channel_id: string
           created_at: string
           end_time: string | null
           hook: string
           id: string
           position: number
+          posted_at: string | null
+          posted_url: string | null
           score: number
           score_error: number | null
           search_term: string
@@ -243,12 +339,15 @@ export type Database = {
           why: string
         }
         Insert: {
+          assigned_to?: string | null
           channel_id: string
           created_at?: string
           end_time?: string | null
           hook?: string
           id?: string
           position?: number
+          posted_at?: string | null
+          posted_url?: string | null
           score?: number
           score_error?: number | null
           search_term?: string
@@ -262,12 +361,15 @@ export type Database = {
           why?: string
         }
         Update: {
+          assigned_to?: string | null
           channel_id?: string
           created_at?: string
           end_time?: string | null
           hook?: string
           id?: string
           position?: number
+          posted_at?: string | null
+          posted_url?: string | null
           score?: number
           score_error?: number | null
           search_term?: string
@@ -431,12 +533,403 @@ export type Database = {
           },
         ]
       }
+      alert_log: {
+        Row: {
+          channel_id: string | null
+          key: string
+          sent_at: string
+        }
+        Insert: {
+          channel_id?: string | null
+          key: string
+          sent_at?: string
+        }
+        Update: {
+          channel_id?: string | null
+          key?: string
+          sent_at?: string
+        }
+        Relationships: []
+      }
+      competitor_videos: {
+        Row: {
+          channel_id: string
+          comments: number
+          competitor_id: string
+          duration_seconds: number
+          first_seen_at: string
+          id: string
+          likes: number
+          published_at: string | null
+          title: string
+          updated_at: string
+          views: number
+          youtube_video_id: string
+        }
+        Insert: {
+          channel_id: string
+          comments?: number
+          competitor_id: string
+          duration_seconds?: number
+          first_seen_at?: string
+          id?: string
+          likes?: number
+          published_at?: string | null
+          title?: string
+          updated_at?: string
+          views?: number
+          youtube_video_id: string
+        }
+        Update: {
+          channel_id?: string
+          comments?: number
+          competitor_id?: string
+          duration_seconds?: number
+          first_seen_at?: string
+          id?: string
+          likes?: number
+          published_at?: string | null
+          title?: string
+          updated_at?: string
+          views?: number
+          youtube_video_id?: string
+        }
+        Relationships: []
+      }
+      competitors: {
+        Row: {
+          channel_id: string
+          created_at: string
+          handle: string
+          id: string
+          last_synced_at: string | null
+          subscribers: number
+          sync_error: string | null
+          thumbnail_url: string | null
+          title: string
+          uploads_playlist_id: string | null
+          user_id: string
+          youtube_channel_id: string
+        }
+        Insert: {
+          channel_id: string
+          created_at?: string
+          handle?: string
+          id?: string
+          last_synced_at?: string | null
+          subscribers?: number
+          sync_error?: string | null
+          thumbnail_url?: string | null
+          title?: string
+          uploads_playlist_id?: string | null
+          user_id?: string
+          youtube_channel_id: string
+        }
+        Update: {
+          channel_id?: string
+          created_at?: string
+          handle?: string
+          id?: string
+          last_synced_at?: string | null
+          subscribers?: number
+          sync_error?: string | null
+          thumbnail_url?: string | null
+          title?: string
+          uploads_playlist_id?: string | null
+          user_id?: string
+          youtube_channel_id?: string
+        }
+        Relationships: []
+      }
+      tiktok_accounts: {
+        Row: {
+          avatar_url: string | null
+          channel_id: string
+          created_at: string
+          display_name: string
+          followers: number
+          handle: string
+          id: string
+          last_synced_at: string | null
+          likes: number
+          source: string
+          sync_error: string | null
+          updated_at: string
+          user_id: string
+          video_count: number
+        }
+        Insert: {
+          avatar_url?: string | null
+          channel_id: string
+          created_at?: string
+          display_name?: string
+          followers?: number
+          handle: string
+          id?: string
+          last_synced_at?: string | null
+          likes?: number
+          source?: string
+          sync_error?: string | null
+          updated_at?: string
+          user_id?: string
+          video_count?: number
+        }
+        Update: {
+          avatar_url?: string | null
+          channel_id?: string
+          created_at?: string
+          display_name?: string
+          followers?: number
+          handle?: string
+          id?: string
+          last_synced_at?: string | null
+          likes?: number
+          source?: string
+          sync_error?: string | null
+          updated_at?: string
+          user_id?: string
+          video_count?: number
+        }
+        Relationships: []
+      }
+      tiktok_connections: {
+        Row: {
+          access_token: string | null
+          channel_id: string
+          connected_at: string
+          id: string
+          open_id: string
+          refresh_expires_at: string | null
+          refresh_token: string | null
+          scopes: string
+          token_expires_at: string | null
+          user_id: string
+        }
+        Insert: {
+          access_token?: string | null
+          channel_id: string
+          connected_at?: string
+          id?: string
+          open_id: string
+          refresh_expires_at?: string | null
+          refresh_token?: string | null
+          scopes?: string
+          token_expires_at?: string | null
+          user_id: string
+        }
+        Update: {
+          access_token?: string | null
+          channel_id?: string
+          connected_at?: string
+          id?: string
+          open_id?: string
+          refresh_expires_at?: string | null
+          refresh_token?: string | null
+          scopes?: string
+          token_expires_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      tiktok_daily: {
+        Row: {
+          channel_id: string
+          date: string
+          followers: number
+          likes: number
+          video_count: number
+        }
+        Insert: {
+          channel_id: string
+          date: string
+          followers?: number
+          likes?: number
+          video_count?: number
+        }
+        Update: {
+          channel_id?: string
+          date?: string
+          followers?: number
+          likes?: number
+          video_count?: number
+        }
+        Relationships: []
+      }
+      tiktok_oauth_states: {
+        Row: {
+          channel_id: string
+          created_at: string
+          expires_at: string
+          redirect_uri: string
+          state: string
+          user_id: string
+        }
+        Insert: {
+          channel_id: string
+          created_at?: string
+          expires_at?: string
+          redirect_uri: string
+          state: string
+          user_id: string
+        }
+        Update: {
+          channel_id?: string
+          created_at?: string
+          expires_at?: string
+          redirect_uri?: string
+          state?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      tiktok_post_stats: {
+        Row: {
+          channel_id: string
+          comments: number
+          id: string
+          likes: number
+          post_id: string
+          recorded_at: string
+          shares: number
+          views: number
+        }
+        Insert: {
+          channel_id: string
+          comments?: number
+          id?: string
+          likes?: number
+          post_id: string
+          recorded_at?: string
+          shares?: number
+          views?: number
+        }
+        Update: {
+          channel_id?: string
+          comments?: number
+          id?: string
+          likes?: number
+          post_id?: string
+          recorded_at?: string
+          shares?: number
+          views?: number
+        }
+        Relationships: []
+      }
+      tiktok_posts: {
+        Row: {
+          author: string
+          channel_id: string
+          clip_id: string | null
+          comments: number
+          created_at: string
+          duration_seconds: number
+          id: string
+          likes: number
+          posted_at: string | null
+          shares: number
+          source: string
+          stats_updated_at: string | null
+          thumbnail_url: string | null
+          title: string
+          topic_id: string | null
+          url: string
+          user_id: string
+          video_id: string
+          views: number
+        }
+        Insert: {
+          author?: string
+          channel_id: string
+          clip_id?: string | null
+          comments?: number
+          created_at?: string
+          duration_seconds?: number
+          id?: string
+          likes?: number
+          posted_at?: string | null
+          shares?: number
+          source?: string
+          stats_updated_at?: string | null
+          thumbnail_url?: string | null
+          title?: string
+          topic_id?: string | null
+          url: string
+          user_id?: string
+          video_id: string
+          views?: number
+        }
+        Update: {
+          author?: string
+          channel_id?: string
+          clip_id?: string | null
+          comments?: number
+          created_at?: string
+          duration_seconds?: number
+          id?: string
+          likes?: number
+          posted_at?: string | null
+          shares?: number
+          source?: string
+          stats_updated_at?: string | null
+          thumbnail_url?: string | null
+          title?: string
+          topic_id?: string | null
+          url?: string
+          user_id?: string
+          video_id?: string
+          views?: number
+        }
+        Relationships: []
+      }
+      workspace_members: {
+        Row: {
+          created_at: string
+          display_name: string
+          role: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string
+          role?: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          role?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
+      workspaces: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      can_access_channel: { Args: { ch: string }; Returns: boolean }
+      is_workspace_member: { Args: { ws: string }; Returns: boolean }
     }
     Enums: {
       insight_confidence: "low" | "medium" | "high"

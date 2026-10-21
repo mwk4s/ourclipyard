@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { ChannelScopeProvider } from "@/components/channel-scope";
 import { AppSidebar, MobileBar } from "@/components/AppSidebar";
+import { CommandPaletteProvider } from "@/components/CommandPalette";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -29,15 +30,17 @@ function AuthPending() {
 function AuthenticatedLayout() {
   return (
     <ChannelScopeProvider>
-      <div className="min-h-screen w-full">
-        <AppSidebar />
-        <MobileBar />
-        <main className="px-4 pt-20 pb-24 sm:px-6 lg:ml-[220px] lg:px-10 lg:pt-10 lg:pb-20">
-          <div className="mx-auto max-w-[1240px]">
-            <Outlet />
-          </div>
-        </main>
-      </div>
+      <CommandPaletteProvider>
+        <div className="min-h-screen w-full">
+          <AppSidebar />
+          <MobileBar />
+          <main className="px-4 pt-20 pb-24 sm:px-6 lg:ml-[220px] lg:px-10 lg:pt-10 lg:pb-20">
+            <div className="mx-auto max-w-[1240px]">
+              <Outlet />
+            </div>
+          </main>
+        </div>
+      </CommandPaletteProvider>
     </ChannelScopeProvider>
   );
 }

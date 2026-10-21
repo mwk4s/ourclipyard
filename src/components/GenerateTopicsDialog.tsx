@@ -9,8 +9,7 @@ import { shortDate } from "@/lib/format";
 import { readModelPreference } from "@/lib/ai-preferences";
 import { findSimilar, type SimilarMatch } from "@/lib/text-match";
 import { nextDateForDay, postingHeatmap } from "@/lib/analytics-derive";
-
-const TONES = ["Punchy", "Analytical", "Deadpan", "Hype", "Documentary"] as const;
+import { TONES, readDefaultTone } from "@/lib/preferences";
 
 function ScoreChip({ value }: { value: number }) {
   return (
@@ -40,7 +39,7 @@ export function GenerateTopicsDialog({
 
   const [channelId, setChannelId] = useState<string>("");
   const [keywords, setKeywords] = useState("");
-  const [tone, setTone] = useState<string>(TONES[0]);
+  const [tone, setTone] = useState<string>(() => readDefaultTone());
   const [count, setCount] = useState(8);
   const [ground, setGround] = useState(true);
   const [loading, setLoading] = useState(false);

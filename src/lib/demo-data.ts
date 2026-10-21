@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { currentUserId, isoDay, type ColumnId } from "@/lib/db";
+import { currentUserId, currentWorkspaceId, isoDay, type ColumnId } from "@/lib/db";
 
 interface DemoTopic {
   title: string;
@@ -118,10 +118,12 @@ export async function seedDemoData(): Promise<void> {
   let channelId = existing?.[0]?.id;
 
   if (!channelId) {
+    const workspaceId = await currentWorkspaceId();
     const { data, error } = await supabase
       .from("channels")
       .insert({
         user_id: userId,
+        workspace_id: workspaceId,
         handle: "@cleanbear08",
         channel_url: "youtube.com/@cleanbear08",
         niche: "Fight breakdowns and highlight clips",

@@ -1,12 +1,20 @@
 import { useEffect, useState } from "react";
 import { PageHeader, SectionTitle } from "@/components/ui-kit";
 import { useSeedDemoData, useWorkspace } from "@/hooks/use-workspace";
-import {
-  relativeTime,
-  useDisconnectYoutube,
-  useYoutubeConnections,
-} from "@/hooks/use-youtube";
+import { relativeTime, useDisconnectYoutube, useYoutubeConnections } from "@/hooks/use-youtube";
+import { useIntegrationStatus, useSendTestAlert } from "@/hooks/use-integrations";
+import { useSession } from "@/hooks/use-session";
 import { readModelPreference, writeModelPreference, type AiModel } from "@/lib/ai-preferences";
+import {
+  TONES,
+  readDefaultTone,
+  readDefaultWeeklyTarget,
+  writeDefaultTone,
+  writeDefaultWeeklyTarget,
+  type Tone,
+} from "@/lib/preferences";
+import { emailToUsername } from "@/lib/username";
+import { cn } from "@/lib/utils";
 
 function Row({
   title,
@@ -14,7 +22,7 @@ function Row({
   children,
 }: {
   title: string;
-  hint?: string;
+  hint?: string | undefined;
   children: React.ReactNode;
 }) {
   return (
@@ -23,7 +31,7 @@ function Row({
         <div className="text-[13.5px]">{title}</div>
         {hint ? <p className="text-muted-foreground mt-1 text-[12px]">{hint}</p> : null}
       </div>
-      <div className="max-w-[380px]">{children}</div>
+      <div className="max-w-[420px]">{children}</div>
     </div>
   );
 }
@@ -31,16 +39,43 @@ function Row({
 const inputCls =
   "hair bg-raised text-foreground placeholder:text-muted-foreground w-full rounded-[2px] px-2.5 py-2 text-[13px] outline-none focus:border-[var(--lime)]/50";
 
+function Status({ ok, okText = "Connected", offText = "Not set up" }: { ok: boolean | undefined; okText?: string; offText?: string }) {
+  if (ok === undefined) return <span className="text-muted-foreground text-[12.5px]">Checking…</span>;
+  return (
+    <span className="flex items-center gap-2 text-[12.5px]">
+      <span className={cn("inline-block h-1.5 w-1.5 rounded-full", ok ? "bg-lime" : "bg-[var(--muted-foreground)]")} />
+      <span className={ok ? "text-foreground" : "text-muted-foreground"}>{ok ? okText : offText}</span>
+    </span>
+  );
+}
+
 export function SettingsPage() {
   const [model, setModel] = useState<AiModel>("gemini-3.6-flash");
+  const [target, setTarget] = useState(8);
+  const [tone, setTone] = useState<Tone>(TONES[0]);
+  const [savedNote, setSavedNote] = useState<string | null>(null);
   const seed = useSeedDemoData();
+  const { session } = useSession();
   const { data: connections } = useYoutubeConnections();
   const { data: workspace } = useWorkspace();
+  const { data: status } = useIntegrationStatus();
+  const testAlert = useSendTestAlert();
   const disconnect = useDisconnectYoutube();
   const channels = workspace.channels;
   const connected = (connections ?? []).filter((c) => c.isConnected);
+  const username = emailToUsername(session?.user.email);
+  const me = workspace.members.find((m) => m.userId === session?.user.id);
 
-  useEffect(() => setModel(readModelPreference()), []);
+  useEffect(() => {
+    setModel(readModelPreference());
+    setTarget(readDefaultWeeklyTarget());
+    setTone(readDefaultTone());
+  }, []);
+
+  function flash(note: string) {
+    setSavedNote(note);
+    window.setTimeout(() => setSavedNote(null), 1800);
+  }
 
   return (
     <div className="max-w-[880px]">
@@ -48,20 +83,38 @@ export function SettingsPage() {
 
       <section className="mb-12">
         <SectionTitle>Account</SectionTitle>
-        <Row title="Display name">
-          <input defaultValue="Evangelos Mokas" className={inputCls} />
+        <Row title="Username" hint="What you type on the sign-in page.">
+          <div className="hair bg-raised rounded-[2px] px-2.5 py-2 text-[13px]">{username || "…"}</div>
         </Row>
-        <Row title="Email">
-          <input defaultValue="ev@clipyard.studio" className={inputCls} />
+        <Row title="Role">
+          <div className="text-[13px] capitalize">{me?.role ?? "member"}</div>
         </Row>
-        <Row title="Timezone">
-          <select defaultValue="Europe/Athens" className={inputCls}>
-            <option>Europe/Athens</option>
-            <option>Europe/London</option>
-            <option>America/New_York</option>
-            <option>Asia/Tokyo</option>
-          </select>
+        <Row title="Password" hint="Accounts have no email, so resets happen in Supabase.">
+          <p className="text-muted-foreground text-[12.5px] leading-relaxed">
+            Ask the workspace owner to set a new one in Supabase (SQL Editor or Authentication →
+            Users).
+          </p>
         </Row>
+      </section>
+
+      <section className="mb-12">
+        <SectionTitle aside={`${workspace.members.length} people`}>Workspace members</SectionTitle>
+        {workspace.members.length === 0 ? (
+          <Row title="Shared workspace" hint="Appears after the feature migration has run.">
+            <p className="text-muted-foreground text-[12.5px]">No members found yet.</p>
+          </Row>
+        ) : (
+          workspace.members.map((m) => (
+            <Row key={m.userId} title={m.name} hint={m.userId === session?.user.id ? "You" : undefined}>
+              <span className="text-muted-foreground text-[12.5px] capitalize">{m.role}</span>
+            </Row>
+          ))
+        )}
+        <p className="text-muted-foreground mt-3 text-[12px] leading-relaxed">
+          Everyone here sees the same channels, topics and calendar. To add someone, create a login
+          in Supabase → Authentication → Users (“Create new user”, tick Auto Confirm) as
+          <span className="text-foreground"> name@ourclipyard.space</span> — they join automatically.
+        </p>
       </section>
 
       <section className="mb-12">
@@ -101,19 +154,70 @@ export function SettingsPage() {
         )}
       </section>
 
+      <section className="mb-12">
+        <SectionTitle>Integrations</SectionTitle>
+        <Row title="Gemini (AI)" hint="Topic ideas, clip finder, insights. Vercel: GEMINI_API_KEY">
+          <Status ok={status?.gemini} />
+        </Row>
+        <Row
+          title="YouTube login"
+          hint="Connect buttons + analytics. Vercel: GOOGLE_OAUTH_CLIENT_ID and _SECRET"
+        >
+          <Status ok={status?.youtubeOAuth} />
+        </Row>
+        <Row
+          title="YouTube API key"
+          hint="Trending videos and competitor watch. Vercel: YOUTUBE_API_KEY"
+        >
+          <Status ok={status?.youtubeApiKey} />
+        </Row>
+        <Row
+          title="TikTok auto-sync"
+          hint="Needs an approved TikTok developer app. Vercel: TIKTOK_CLIENT_KEY and _SECRET"
+        >
+          <Status ok={status?.tiktok} offText="Manual tracking only" />
+        </Row>
+        <Row title="Daily jobs" hint="Nightly syncs, alerts and the Monday report. Vercel: YOUTUBE_CRON_TOKEN">
+          <Status ok={status?.scheduledJobs} okText="Scheduled" />
+        </Row>
+        <Row title="Discord alerts" hint="Viral clips, missed targets, sync problems. Vercel: DISCORD_WEBHOOK_URL">
+          <div className="flex flex-wrap items-center gap-3">
+            <Status ok={status?.discord} />
+            {status?.discord ? (
+              <button
+                type="button"
+                onClick={() => testAlert.mutate()}
+                disabled={testAlert.isPending}
+                className="text-muted-foreground hover:text-foreground transition-editorial text-[12px] tracking-[0.14em] uppercase disabled:opacity-50"
+              >
+                {testAlert.isPending ? "Sending…" : "Send test alert"}
+              </button>
+            ) : null}
+            {testAlert.data ? (
+              testAlert.data.ok ? (
+                <span className="text-muted-foreground text-[12px]">Sent — check Discord.</span>
+              ) : (
+                <span className="text-danger text-[12px]">{testAlert.data.error}</span>
+              )
+            ) : null}
+          </div>
+        </Row>
+        <p className="text-muted-foreground mt-3 text-[12px] leading-relaxed">
+          After adding or changing a key in Vercel, open Deployments → ⋯ → Redeploy so it takes
+          effect.
+        </p>
+      </section>
 
       <section className="mb-12">
-        <SectionTitle>AI provider</SectionTitle>
-        <Row title="Provider" hint="Used for topic generation and hook scoring.">
-          <div className="hair bg-raised rounded-[2px] px-2.5 py-2 text-[13px]">Google Gemini</div>
-        </Row>
-        <Row title="Model">
+        <SectionTitle>AI model</SectionTitle>
+        <Row title="Model" hint="Saved in this browser.">
           <select
             value={model}
             onChange={(e) => {
               const next = e.target.value as AiModel;
               setModel(next);
               writeModelPreference(next);
+              flash("Model saved");
             }}
             className={inputCls}
           >
@@ -121,10 +225,42 @@ export function SettingsPage() {
             <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview</option>
           </select>
         </Row>
-        <Row title="API key">
-          <p className="text-muted-foreground text-[12.5px] leading-relaxed">
-            The key is stored server-side as a secret and never reaches the browser.
-          </p>
+      </section>
+
+      <section className="mb-12">
+        <SectionTitle aside={savedNote ?? "Saved automatically in this browser"}>Defaults</SectionTitle>
+        <Row title="Default weekly target" hint="Pre-filled when you add a channel.">
+          <input
+            type="number"
+            value={target}
+            min={1}
+            max={50}
+            onChange={(e) => {
+              const next = Number(e.target.value);
+              setTarget(next);
+              if (next >= 1) {
+                writeDefaultWeeklyTarget(next);
+                flash("Target saved");
+              }
+            }}
+            className={inputCls}
+          />
+        </Row>
+        <Row title="Default tone" hint="Pre-selected in Generate topics.">
+          <select
+            value={tone}
+            onChange={(e) => {
+              const next = e.target.value as Tone;
+              setTone(next);
+              writeDefaultTone(next);
+              flash("Tone saved");
+            }}
+            className={inputCls}
+          >
+            {TONES.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
         </Row>
       </section>
 
@@ -132,7 +268,7 @@ export function SettingsPage() {
         <SectionTitle>Demo data</SectionTitle>
         <Row
           title="Load demo data"
-          hint="Adds a sample channel with 30 days of stats, topics and posted clips to your account."
+          hint="Adds a sample channel with 30 days of stats, topics and posted clips to the workspace."
         >
           <div className="flex items-center gap-3">
             <button
@@ -143,36 +279,13 @@ export function SettingsPage() {
             >
               {seed.isPending ? "Loading…" : "Load demo data"}
             </button>
-            {seed.isSuccess ? <span className="text-muted-foreground text-[12px] tracking-[0.14em] uppercase">Loaded</span> : null}
+            {seed.isSuccess ? (
+              <span className="text-muted-foreground text-[12px] tracking-[0.14em] uppercase">Loaded</span>
+            ) : null}
             {seed.isError ? <span className="text-danger text-[12.5px]">Could not load demo data.</span> : null}
           </div>
         </Row>
       </section>
-
-      <section className="mb-12">
-        <SectionTitle>Defaults</SectionTitle>
-        <Row title="Default weekly target" hint="Applied to newly added channels.">
-          <input type="number" defaultValue={8} min={1} className={inputCls} />
-        </Row>
-        <Row title="Default tone">
-          <select defaultValue="Punchy" className={inputCls}>
-            <option>Punchy</option>
-            <option>Analytical</option>
-            <option>Deadpan</option>
-            <option>Hype</option>
-            <option>Documentary</option>
-          </select>
-        </Row>
-      </section>
-
-      <div className="flex justify-end">
-        <button
-          type="button"
-          className="bg-lime text-background transition-editorial px-4 py-2 text-[13px] font-medium hover:opacity-85"
-        >
-          Save changes
-        </button>
-      </div>
     </div>
   );
 }

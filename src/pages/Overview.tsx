@@ -1,20 +1,25 @@
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
 import { useScope } from "@/components/channel-scope";
 import {
+  AnimatedNumber,
   ChannelDot,
-  Delta,
+  EmptyWorkspace,
   Label,
   PageHeader,
   ProgressBar,
   SectionTitle,
   Score,
   StatTile,
+  percentChange,
 } from "@/components/ui-kit";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { TrendingPanel } from "@/components/TrendingPanel";
-import { useYoutubeConnections } from "@/hooks/use-youtube";
+import { relativeTime, useYoutubeConnections } from "@/hooks/use-youtube";
 import { compact, full, shortDate } from "@/lib/format";
 import { RepurposeRow, WhatsWorking } from "@/components/InsightsSection";
+import { TodayPanel } from "@/components/TodayPanel";
+import { AudienceSection } from "@/components/AudienceSection";
+import { weekStart } from "@/lib/db";
 
 interface Point {
   day: number;
@@ -40,10 +45,19 @@ function ChartTooltip({
 }
 
 export function OverviewPage() {
-  const { activeChannels, scope } = useScope();
+  const { activeChannels, scope, channels, loading } = useScope();
   const { data: workspace } = useWorkspace();
   const { data: connections } = useYoutubeConnections();
   const topics = workspace.topics;
+
+  if (!loading && channels.length === 0) {
+    return (
+      <div>
+        <PageHeader title="Overview" meta="New workspace" />
+        <EmptyWorkspace />
+      </div>
+    );
+  }
 
   const days = activeChannels[0]?.history.length ?? 30;
   const data = Array.from({ length: days }, (_, i) => {
@@ -55,19 +69,32 @@ export function OverviewPage() {
       views: activeChannels.reduce((sum, c) => sum + (c.history[i] ?? 0), 0),
     };
   });
-  const subs = activeChannels.reduce((s, c) => s + c.subscribers, 0);
+  const ytSubs = activeChannels.reduce((s, c) => s + c.subscribers, 0);
+  const ytSubsPrev = activeChannels.reduce((s, c) => s + c.subscribersPrev, 0);
+  const ttFollowers = activeChannels.reduce((s, c) => s + (c.tiktok?.followers ?? 0), 0);
+  const ttFollowersPrev = activeChannels.reduce((s, c) => s + (c.tiktok?.followersHistory[0] ?? 0), 0);
+  const audience = ytSubs + ttFollowers;
+  const audiencePrev = ytSubsPrev + ttFollowersPrev;
   const views30d = activeChannels.reduce((s, c) => s + c.views30d, 0);
+  const views30dPrev = activeChannels.reduce((s, c) => s + c.views30dPrev, 0);
   const clips7d = activeChannels.reduce((s, c) => s + c.postedThisWeek, 0);
+  const clipsLastWeek = activeChannels.reduce((s, c) => s + c.postedLastWeek, 0);
   const ids = activeChannels.map((c) => c.id);
   const queue = topics.filter((t) => t.column !== "posted" && ids.includes(t.channelId));
+  const weekEnd = weekStart(1);
+  const dueThisWeek = queue.filter((t) => t.targetDate >= weekStart(0) && t.targetDate < weekEnd).length;
 
-  const connectedIds = new Set(
-    (connections ?? []).filter((c) => c.isConnected).map((c) => c.channelId),
-  );
-  const anyLive = activeChannels.some((c) => connectedIds.has(c.id));
+  const live = (connections ?? []).filter((c) => c.isConnected && ids.includes(c.channelId));
+  const anyLive = live.length > 0;
+  const lastSync = live
+    .map((c) => c.lastSyncedAt)
+    .filter((v): v is string => Boolean(v))
+    .sort()
+    .pop();
 
   const behind = activeChannels.filter((c) => c.postedThisWeek < c.weeklyTarget);
   const fresh = [...queue].sort((a, b) => b.hookScore - a.hookScore).slice(0, 5);
+  const total30 = data.reduce((s, p) => s + p.views, 0);
 
   return (
     <div>
@@ -80,28 +107,45 @@ export function OverviewPage() {
         }
         actions={
           <div className="hair text-muted-foreground hidden px-3 py-1.5 text-[12px] sm:block">
-            Updated 4 min ago
+            {lastSync ? relativeTime(lastSync).replace(/^synced/, "Updated") : "Not synced yet"}
           </div>
         }
       />
 
+      <div className="mb-12">
+        <TodayPanel channels={activeChannels} />
+      </div>
+
       <div className="grid grid-cols-2 gap-px bg-[var(--border)] lg:grid-cols-4">
         <StatTile
-          label="Total subscribers"
-          value={compact(subs)}
-          raw={full(subs)}
-          deltaValue={4.8}
+          label="Total audience"
+          value={<AnimatedNumber value={audience} />}
+          raw={`YT ${compact(ytSubs)} · TT ${ttFollowers > 0 ? compact(ttFollowers) : "—"}`}
+          deltaValue={percentChange(audience, audiencePrev)}
+          deltaLabel="vs 30 days ago"
           live={anyLive}
         />
         <StatTile
           label="Views (30d)"
-          value={compact(views30d)}
+          value={<AnimatedNumber value={views30d} />}
           raw={full(views30d)}
-          deltaValue={12.4}
+          deltaValue={percentChange(views30d, views30dPrev)}
+          deltaLabel="vs previous 30d"
           live={anyLive}
         />
-        <StatTile label="Clips posted (7d)" value={String(clips7d)} deltaValue={-8.2} live={anyLive} />
-        <StatTile label="Topics in queue" value={String(queue.length)} deltaValue={21} />
+        <StatTile
+          label="Clips posted (7d)"
+          value={<AnimatedNumber value={clips7d} format={String} />}
+          deltaValue={percentChange(clips7d, clipsLastWeek)}
+          deltaLabel="vs last week"
+          live={anyLive}
+        />
+        <StatTile
+          label="Topics in queue"
+          value={<AnimatedNumber value={queue.length} format={String} />}
+          deltaValue={null}
+          note={`${dueThisWeek} scheduled this week`}
+        />
       </div>
 
       <section className="mt-12">
@@ -111,20 +155,19 @@ export function OverviewPage() {
             <div>
               <Label>30-day total</Label>
               <div className="num mt-2 text-[44px] leading-none sm:text-[64px]">
-                {compact(data.reduce((s, p) => s + p.views, 0))}
+                <AnimatedNumber value={total30} />
               </div>
             </div>
             <div>
               <Label>Daily average</Label>
               <div className="num mt-2 text-[24px] leading-none">
-                {compact(Math.round(data.reduce((s, p) => s + p.views, 0) / 30))}
+                {compact(Math.round(total30 / 30))}
               </div>
             </div>
             <div>
               <Label>Peak day</Label>
-              <div className="num mt-2 flex items-baseline gap-2 text-[24px] leading-none">
-                {compact(Math.max(...data.map((p) => p.views)))}
-                <Delta value={12.4} />
+              <div className="num mt-2 text-[24px] leading-none">
+                {compact(Math.max(0, ...data.map((p) => p.views)))}
               </div>
             </div>
           </div>
@@ -167,6 +210,10 @@ export function OverviewPage() {
           </div>
         </div>
       </section>
+
+      <div className="mt-12">
+        <AudienceSection channels={activeChannels} />
+      </div>
 
       <div className="mt-12">
         <RepurposeRow channels={activeChannels} />
