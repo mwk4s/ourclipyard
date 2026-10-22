@@ -62,14 +62,32 @@ interface ChannelInfo {
   id: string;
   handle: string;
   weekly_target: number;
+  /** "tiktok" accounts count TikTok posts; everything else is a YouTube channel. */
+  platform: string;
 }
 
 async function workspaceChannels(): Promise<ChannelInfo[]> {
-  const { data } = await supabaseAdmin
-    .from("channels")
-    .select("id, handle, weekly_target")
-    .not("workspace_id", "is", null);
-  return data ?? [];
+  // "*" so this keeps working whether or not the platform column exists yet.
+  const { data } = await supabaseAdmin.from("channels").select("*").not("workspace_id", "is", null);
+  return (data ?? []).map((c) => ({
+    id: c.id,
+    handle: c.handle,
+    weekly_target: c.weekly_target,
+    platform: c.platform === "tiktok" ? "tiktok" : "youtube",
+  }));
+}
+
+/** Uploads since `from` (and before `to`, if given): TikTok posts or YouTube clips. */
+async function postedCount(channel: ChannelInfo, from: string, to?: string): Promise<number> {
+  const table = channel.platform === "tiktok" ? "tiktok_posts" : "clips";
+  let query = supabaseAdmin
+    .from(table)
+    .select("id", { count: "exact", head: true })
+    .eq("channel_id", channel.id)
+    .gte("posted_at", from);
+  if (to) query = query.lt("posted_at", to);
+  const { count } = await query;
+  return count ?? 0;
 }
 
 /** Clips and their first-day estimates for one channel. */
@@ -172,12 +190,7 @@ export async function runDailyAlerts(now = new Date()): Promise<{ sent: number }
 
     // Behind pace, checked on Thursdays only.
     if (now.getUTCDay() === 4 && channel.weekly_target > 0) {
-      const { count } = await supabaseAdmin
-        .from("clips")
-        .select("id", { count: "exact", head: true })
-        .eq("channel_id", channel.id)
-        .gte("posted_at", weekStart);
-      const posted = count ?? 0;
+      const posted = await postedCount(channel, weekStart);
       const pace = Math.ceil((channel.weekly_target * 3) / 7);
       if (posted < pace) {
         const ok = await sendOnce(
@@ -241,6 +254,28 @@ export async function sendWeeklyReport(now = new Date()): Promise<boolean> {
 
   const lines: string[] = [`📊 **Clipyard weekly report** · week of ${lastMonday}`];
   for (const channel of await workspaceChannels()) {
+    if (channel.platform === "tiktok") {
+      // A TikTok account: posts and followers, no YouTube views.
+      const [postCount, { data: daily }] = await Promise.all([
+        postedCount(channel, lastMonday, thisMonday),
+        supabaseAdmin
+          .from("tiktok_daily")
+          .select("date, followers")
+          .eq("channel_id", channel.id)
+          .gte("date", lastMonday)
+          .order("date", { ascending: true }),
+      ]);
+      const parts = [`${postCount}/${channel.weekly_target} posts`];
+      const first = daily?.[0];
+      const last = daily?.[daily.length - 1];
+      if (last) {
+        const gained = Number(last.followers) - Number(first?.followers ?? last.followers);
+        parts.push(`${compact(Number(last.followers))} followers (${gained >= 0 ? "+" : ""}${compact(gained)})`);
+      }
+      lines.push(`**${channel.handle}** (TikTok) — ${parts.join(" · ")}`);
+      continue;
+    }
+
     const [{ data: stats }, { data: clips }, { data: tiktok }] = await Promise.all([
       supabaseAdmin
         .from("channel_stats")

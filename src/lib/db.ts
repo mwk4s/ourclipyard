@@ -224,6 +224,8 @@ function toChannel(
   stats: StatRow[],
   clips: ClipRow[],
   tiktok: TikTokAccount | null,
+  /** posted_at of this channel's TikTok posts; a TikTok account counts these as its uploads. */
+  tiktokPostDates: string[],
 ): Channel {
   const days = Array.from({ length: STAT_DAYS }, (_, i) => isoDay(i - (STAT_DAYS - 1)));
   const byDate = new Map(stats.map((s) => [s.date, s]));
@@ -244,6 +246,8 @@ function toChannel(
     .find((s) => Number(s.total_views ?? 0) > 0 || Number(s.video_count) > 0);
   // Rows from before the platform column existed have none: those are YouTube channels.
   const platform: Platform = row.platform === "tiktok" ? "tiktok" : "youtube";
+  // ISO dates and timestamps both compare correctly against the week's "YYYY-MM-DD" start.
+  const uploads = platform === "tiktok" ? tiktokPostDates : clips.map((c) => c.posted_at);
   const subscribers = subsHistory[subsHistory.length - 1] ?? 0;
   const subscribersPrev = subs[STAT_DAYS - 31] ?? 0;
 
@@ -263,8 +267,8 @@ function toChannel(
     subscribersPrev,
     views30d: current.reduce((s, v) => s + v, 0),
     views30dPrev: previous.reduce((s, v) => s + v, 0),
-    postedThisWeek: clips.filter((c) => c.posted_at >= thisWeek).length,
-    postedLastWeek: clips.filter((c) => c.posted_at >= lastWeek && c.posted_at < thisWeek).length,
+    postedThisWeek: uploads.filter((d) => d >= thisWeek).length,
+    postedLastWeek: uploads.filter((d) => d >= lastWeek && d < thisWeek).length,
     weeklyTarget: row.weekly_target,
     url: row.channel_url ?? (platform === "tiktok" ? `tiktok.com/@${name}` : `youtube.com/@${name}`),
     history: current,
@@ -413,6 +417,7 @@ export async function fetchWorkspace(): Promise<Workspace> {
   );
   const postStats = groupBy(soft(tiktokStatsRes), (s) => s.post_id);
   const snapshots = groupBy(soft(snapshotsRes), (s) => s.clip_id);
+  const tiktokPostsByChannel = groupBy(soft(tiktokPostsRes), (p) => p.channel_id);
 
   const channels = channelRows.map((row) =>
     toChannel(
@@ -420,6 +425,9 @@ export async function fetchWorkspace(): Promise<Workspace> {
       statRows.filter((s) => s.channel_id === row.id),
       clipRows.filter((c) => c.channel_id === row.id),
       tiktokAccounts.get(row.id) ?? null,
+      (tiktokPostsByChannel.get(row.id) ?? [])
+        .map((p) => p.posted_at)
+        .filter((d): d is string => Boolean(d)),
     ),
   );
 
