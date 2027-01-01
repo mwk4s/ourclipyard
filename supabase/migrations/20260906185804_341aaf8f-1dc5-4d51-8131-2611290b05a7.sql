@@ -1,3 +1,4 @@
+-- __CRON_TOKEN__ stands for the YOUTUBE_CRON_TOKEN value. Never commit the real one.
 CREATE EXTENSION IF NOT EXISTS pg_cron;
 CREATE EXTENSION IF NOT EXISTS pg_net;
 
@@ -10,7 +11,7 @@ SELECT cron.schedule(
   $$
   SELECT net.http_post(
     url := 'https://project--b5348f79-ec8c-4f84-bef8-5e84cc26469a.lovable.app/api/public/youtube/sync-all',
-    headers := '{"Content-Type":"application/json","x-cron-secret":"654db243693007761cb1947d60f025b1b1b5f304e99af195"}'::jsonb,
+    headers := '{"Content-Type":"application/json","x-cron-secret":"__CRON_TOKEN__"}'::jsonb,
     body := '{}'::jsonb
   );
   $$

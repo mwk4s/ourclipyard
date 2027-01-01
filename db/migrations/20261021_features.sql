@@ -4,7 +4,8 @@
 --
 -- Run once in the Supabase SQL Editor. Safe to run again: every step checks
 -- whether it already happened. __CRON_TOKEN__ must be replaced by the
--- YOUTUBE_CRON_TOKEN value before running (the copy in deploy/ already is).
+-- YOUTUBE_CRON_TOKEN value, and __OWNER_LOGIN__ by the owner's login address,
+-- before running (only in the private copy in deploy/, which git ignores).
 
 -- ════════════════════════════════════════════════════════════════════════════
 -- 1. Shared workspace
@@ -40,7 +41,7 @@ BEGIN
 
   INSERT INTO public.workspace_members (workspace_id, user_id, role, display_name)
   SELECT ws, u.id,
-         CASE WHEN u.email = 'vag@ourclipyard.space' THEN 'owner' ELSE 'editor' END,
+         CASE WHEN u.email = '__OWNER_LOGIN__' THEN 'owner' ELSE 'editor' END,
          split_part(coalesce(u.email, ''), '@', 1)
   FROM auth.users u
   ON CONFLICT (workspace_id, user_id) DO NOTHING;
